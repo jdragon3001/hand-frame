@@ -9,7 +9,7 @@ export function createUI(d, store, { openCamera }) {
   const root = document.getElementById('ui'), body = document.body; let fam = 'all', find = '', tab = null, rec = null, recAt = 0, restTimer, toastTimer, nowTimer, lastAuto = 0, seenHands = false;
   const S = () => store.get(), look = () => S().look; const act = {};
   // ---- small messages
-  const toastEl = h('div.toast', { role: 'status' }), nowEl = h('div.now', { 'aria-live': 'polite' }), hint = h('div.hint', {}, 'Hold up both hands, thumbs and index fingers apart');
+  let busyAt = -1e9; const toastEl = h('div.toast', { role: 'status' }), nowEl = h('div.now', { 'aria-live': 'polite' }), hint = h('div.hint', {}, 'Hold up both hands, thumbs and index fingers apart');
   const toast = (t, ms = 3200) => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), ms); };
   const say = (name, sub) => { nowEl.replaceChildren(name, h('small', {}, sub || '')); nowEl.classList.add('on'); clearTimeout(nowTimer); nowTimer = setTimeout(() => nowEl.classList.remove('on'), 1300); };
   // ---- looks
@@ -112,6 +112,7 @@ export function createUI(d, store, { openCamera }) {
   let beatWait = false; d.audio.onBeat(() => { beatWait = true; });
   return { act, toast, say, showCard, hideCard, h, DEMO, booted: () => { if (boot.isConnected) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 700); } },
     frame(now) { d.controlsUp = !rec && !body.classList.contains('rest'); if (rec) { rec.frame(now); const s = Math.floor((now - recAt) / 1000), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (recT.textContent !== t) recT.textContent = t; }
+      if (d.filter?.slow > 0.35 && !(now - busyAt < 60000)) { busyAt = now; toast('This Mac is very busy, so the pane lags behind your hands. Closing other programs helps.', 6000); }
       const both = d.live.presence > 0.5; if (both && !seenHands) { seenHands = true; hint.classList.add('gone'); }
       if (S().auto.on && d.live.presence > 0.3 && now - lastAuto > (d.audio.on && S().sound && d.audio.playing ? 430 : S().auto.every * 1000)) { if (d.audio.on && S().sound && d.audio.playing && !beatWait) return; beatWait = false; lastAuto = now; const pool = S().favourites.length > 2 ? S().favourites : effectIds(); let id; do id = pool[(Math.random() * pool.length) | 0]; while (id === look().layers[0].id && pool.length > 1); act.use(solo(id), true); } else if (now - lastAuto > 200) beatWait = false; } };
 }
