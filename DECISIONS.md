@@ -12,3 +12,4 @@
 - C5 is scored against the true finger spread of the test hands, not the gesture code's own number. (lead)
 - C10 measures the clip between the moment record is pressed and the moment it stops running, as the owner would with a stopwatch. (lead)
 - C12 added: the first screen with a busy, refused, missing and working camera. (lead)
+- Honey threads (slowmo) is cut: both judges of round 2 cut it, and after a full rework it still tangled on fast hands.
