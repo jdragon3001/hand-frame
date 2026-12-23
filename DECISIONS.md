@@ -17,3 +17,6 @@
 - Blind judging against the reference (three fresh judges a round, letters swapped): round 1 reference, ours, reference for attachment, colour, mood; round 2 lost all but one colour vote; round 3 colour 3 of 3 and mood 2 of 3 ours, attachment 1 of 3. What changed: hands always in front, one lamp colour, no pale rim, five bands with the photograph kept in them, thumbnails in a corner. A second close-up look for a missing hand was tried and measured: it found nothing the first look missed, so it is out.
 - A hand sliding out of the picture was sometimes read as the other hand. The filter now refuses a palm that flips from one picture to the next.
 - Chrome is cut after four reworks: it always read as a blotchy photo. Seven others (mirrors, orb, particles, jellyfish, datamosh, light painting, water) were redone for the round-3 judges.
+- 07:05: cut oil, water, jpeg, depth fog and prism: two fresh judges both rejected the first four and called prism a twin of echo.
+- 07:05: inside out lays the effect on the whole stage. Before, effects that only draw inside the pane left the room black.
+- 06:43: a palm that only nibbles the pane's side edge no longer cuts it; a finger that truly crosses still shows in front. It turned the blind judges on fit from 0 of 3 to 2 of 3.
