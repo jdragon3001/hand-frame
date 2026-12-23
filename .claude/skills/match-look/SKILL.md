@@ -18,10 +18,10 @@ Reference video: `ffmpeg -nostdin -v error -i <file> -vf fps=1,scale=960:-1 out/
 A look: `{ "name": "…", "layers": [{ "id": "…", "params": {}, "mix": 1 }], "room": { "layers": [{ "id": "…", "params": {} }], "grade": { "dim": 0.5, "blur": 0, "mono": 0.1, "tint": 0.4, "color": "#ffb3cc", "vignette": 0.6, "drift": 0.5 }, "skeleton": false, "edge": { "width": 0, "glow": 0.2, "color": "#ffc58a" }, "transition": "cut" } }`
 
 ## 3. Look, twice
-`node .claude/skills/match-look/try.mjs --looks out/match/looks.json --at 1,2.5 [--ref ref.jpg] --out out/match` then the same with `--clip footage/real/dytto.mp4 --t 9`. `--full` fills the frame with the pane, for judging the inside. Open the pictures. Ask of each: could I name the wish from this picture alone? What is the weakest line of the brief? Fix that one. Three or four rounds.
+`node .claude/skills/match-look/try.mjs --looks out/match/looks.json --at 1,2.5 [--ref ref.jpg] --out out/match` then the same with `--clip footage/real/dytto.mp4 --t 1.6 --at 1.3` (these are the moments when each clip's hands are wide). `--full` fills the frame with the pane, for judging the inside. Open the pictures. Ask of each: could I name the wish from this picture alone? What is the weakest line of the brief? Fix that one. Three or four rounds. Time it: `node tools/shot.mjs <effect> duotone --fixed --cost` (3 ms, 5 at most, for pane and room together; on a busy Mac allow the factor by which `duotone` is over 1.5). A 404 line is harmless.
 
 ## 4. Hand over
-Add it to `COMBOS` in `src/app/looks.js` (it appears under Stacks), or give the `.look.json` that `try.mjs` wrote: dropping it on the app opens it. Do not change what the app opens with, unless asked. Say the idea in one sentence, and which line of the brief is still weakest.
+Add it to `COMBOS` in `src/app/looks.js` (it appears under Stacks; there a layer is written `['id', { param: 1 }, { mix: 1 }]`, copy the `night-taxi` line), or give the `.look.json` that `try.mjs` wrote: dropping it on the app opens it. Do not change what the app opens with, unless asked. Say the idea in one sentence, and which line of the brief is still weakest.
 
 ## Traps
 - Most effects brighten a dim picture by themselves (`lift`). Stacked, the middle goes pale: lower `mix`, or lift only once.
@@ -29,4 +29,8 @@ Add it to `COMBOS` in `src/app/looks.js` (it appears under Stacks), or give the 
 - The green and red skeleton kills any mood that is not "tech": `"skeleton": false`.
 - "Moodier" is darker outside, fewer colours, slower. "More energy" is faster change and harder cuts, not more saturation.
 - Order: time effects, then colour, then texture last and only once.
+- An effect that dresses the room itself needs the whole grade at 0 (`dim blur mono tint vignette drift`), or a pink tint and dimming are added on top.
+- The pane is often a small triangle: place scenery from `paneCenter` and the pane's height, or the picture misses the pane.
+- Pane and room are two separate copies of an effect with separate memory; tie them together with `time`. A room-only effect gets `hidden: true`.
+- A `//` comment on the last line of a one-line shader swallows the closing brace.
 - Time effects have no past in the first seconds: use `--at 4` for them.

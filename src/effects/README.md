@@ -25,6 +25,8 @@ More than one step: `passes: [{ name:'edges', scale:.5, format:'rgba16f', persis
 
 Everything the shaders can use is in `src/engine/prelude.js`: read it first.
 
+`hidden: true` keeps an effect out of the picker (a room-only effect that a look uses).
+
 Rules
 - Size every detail in `px` (reference pixels, 1080 per stage height), never `1./res`. The same effect draws 256x144 thumbnails and 1080x1920.
 - `src` is the layer below, not always the camera: use `src` for the picture so stacking works. Use `cam` only for a reason.

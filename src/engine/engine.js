@@ -12,7 +12,8 @@ precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void mai
 const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette; uniform vec3 gColor;` + IO + `void main(){
   vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; c=mix(c,vec3(luma(c)),gMono);
   vec3 l=toLin(c); float y=luma(l); l=mix(l,l*gColor*1.7+gColor*y*.12,gTint); vec2 q=(v_uv-.5)*vec2(min(aspect,1.4),1.); l*=1.-gVignette*smoothstep(.25,.95,length(q));
-  l*=pow(1.-gDim,1.6); l=mix(l,l*l*(3.-2.*sqrt(max(l,0.))),0.); fragColor=vec4(toSrgb(l),1.); }`;
+  float avg=luma(toLin(textureLod(src,vec2(.5),12.).rgb)), keep=pow(1.-gDim,1.6); // a bright room goes down further, so the pane is always the brightest thing
+  l*=keep*mix(1.,min(1.,.055/max(avg*keep,1e-3)),smoothstep(.1,.45,gDim)); fragColor=vec4(toSrgb(l),1.); }`;
 const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB; uniform float presence, t, edge, edgeGlow, front, inverted, handLight; uniform vec3 edgeColor;
 vec3 A(vec2 uv){return texture(picA,uv).rgb;} vec3 B(vec2 uv){return texture(picB,uv).rgb;}
 ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(uv),smoothstep(0.,1.,t)),1.); }'}
@@ -98,7 +99,7 @@ export class Engine {
     this.ctx = ctx;
     // outside
     const out = this.runStack('outside', f.outside.look, ctx);
-    const g = f.outside.grade || {}; this.blit(out, this.tmp); if ((g.blur || 0) > 0.5) this.tmp.mipmap();
+    const g = f.outside.grade || {}; this.blit(out, this.tmp); if ((g.blur || 0) > 0.5 || (g.dim ?? 0) > 0.1) this.tmp.mipmap();
     this.scene.write.bind();
     if (this.pGrade.use()) this.pGrade.set({ ...uni, src: this.tmp, gDim: g.dim ?? 0, gBlur: g.blur ?? 0, gMono: g.mono ?? 0, gTint: g.tint ?? 0, gVignette: g.vignette ?? 0, gColor: g.color || [1, 1, 1] }).draw();
     this.scene.swap();
