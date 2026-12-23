@@ -13,3 +13,4 @@
 - C10 measures the clip between the moment record is pressed and the moment it stops running, as the owner would with a stopwatch. (lead)
 - C12 added: the first screen with a busy, refused, missing and working camera. (lead)
 - Honey threads (slowmo) is cut: both judges of round 2 cut it, and after a full rework it still tangled on fast hands.
+- Infrared, aurora and bokeh are cut: judge round 3 (both judges cut infrared; aurora looked dirty; bokeh looked like a video-call background and taxi does it better).

@@ -1,9 +1,0 @@
-import { TONE } from '../lib.js';
-export default { id: 'bokeh', name: 'Portrait lens', blurb: 'You sharp, city lights melting behind you', needs: ['person'], mips: true, common: TONE,
-  params: { blur: { label: 'Blur', min: 0, max: 1, value: 0.5, twist: true, music: 0.2 }, warm: { label: 'Glow', min: 0, max: 1, value: 0.6 } },
-  passes: [
-    { name: 'discs', scale: 0.5, format: 'rgba16f', mips: true, frag: `vec4 effect(vec2 uv){ vec2 q=sq(uv)+(paneCenter-.5)*vec2(.10,.06); vec3 c=vec3(0); for(int i=0;i<40;i++){ float f=float(i); vec3 h=hash32(vec2(f,7.3)); float z=hash11(f*5.7+1.); vec2 o=vec2(fract(h.x+time*(.006+.012*z)*(h.z>.5?1.:-1.))*(aspect+.4)-.2,h.y*1.02+.018*sin(time*.35+f*1.7)); float r=(.034+.082*z)*(.40+1.25*u_blur); vec2 v=q-o; float d=length(v); if(d>r+.006) continue;
-      float a=atan(v.y,v.x); float k=smoothstep(r+.002,r-.007,d); float body=.40+.24*d/r+.75*smoothstep(.70,.95,d/r); vec3 tint=h.z<.42?vec3(1.,.50,.14):h.z<.66?vec3(1.,.20,.32):h.z<.88?vec3(.10,.62,.86):vec3(1.,.82,.58); float tw=.72+.28*sin(time*(.5+h.y*.7)+f*2.4); c+=tint*k*body*tw*mix(1.2,.5,z); } return vec4(c,1.); }` },
-    { frag: `vec4 effect(vec2 uv){ float pr=texture(person,uv).r, p=smoothstep(.38,.72,pr); vec3 s=lift(texture(src,uv).rgb); float l=luma(s); s=mix(s,vec3(l),.10); s=mix(s,s*s*(3.-2.*s),.6);
-      vec3 rm=srcBlur(uv,60.).rgb; vec3 bg=lift(luma(rm))*vec3(.020,.026,.050)+vec3(.006,.007,.014); vec3 d=texture(pass_discs,uv).rgb, g=textureLod(pass_discs,uv,5.).rgb; bg+=d*(.9+1.25*u_warm)+g*.30*u_warm; bg=1.-exp(-bg*1.45);
-      vec3 wrap=textureLod(pass_discs,uv,6.).rgb; float in1=0.; for(int i=0;i<8;i++){ float a=float(i)*PI/4.; in1+=1.-texture(person,uv+vec2(cos(a),sin(a))*16.*px).r; } vec3 c=mix(bg,s*.95+wrap*in1/8.*p*(.9*u_warm)*(.3+l),p); return vec4(sat(c),1.); }` }] };

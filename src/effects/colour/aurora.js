@@ -1,5 +1,0 @@
-import { soft, TONE } from '../lib.js';
-export default { id: 'aurora', name: 'Aurora skin', blurb: 'Northern lights flow through your shadows', common: TONE,
-  params: { hue: { label: 'Sky', min: 0, max: 1, value: 0.42, twist: true, wrap: true }, flow: { label: 'Flow', min: 0, max: 1, value: 0.5, music: 0.5, musicBand: 'bass' } },
-  passes: [...soft(10), { frag: `vec4 effect(vec2 uv){ float l=lift(luma(texture(pass_soft,uv).rgb)); float d=lift(lum(uv))-l; vec2 q=sq(uv)*2.2; q+=vec2(l*1.4,-l*.9); float t=time*(.10+u_flow*.25); vec2 w=vec2(fbm(q+vec2(t,-t*.6)),fbm(q*1.1-vec2(t*.7,t)+4.)); float a=fbm(q*1.3+w*2.4+t); float cur=pow(sat(1.-abs(a-.52)*3.4),2.2); float ray=vnoise(vec2(q.x*13.+w.x*9.,q.y*.8-t))*.6+.4;
-    vec3 c1=hsv(u_hue,.75,1.),c2=hsv(u_hue+.18,.8,.95),c3=hsv(u_hue+.40,.7,1.); vec3 sky=mix(c1,c2,smoothstep(.35,.7,w.x)); sky=mix(sky,c3,smoothstep(.5,.8,w.y)); vec3 night=vec3(.012,.02,.06)+vec3(.02,.05,.12)*l; vec3 c=night+sky*cur*ray*(1.35-l*.6); c+=l*l*l*vec3(.85,.95,1.)*.85+sky*l*.34; c+=d*1.4*(sky*.5+.5); float st=step(.9985,hash21(floor(uv/px/2.)))*(1.-l*2.5); c+=max(st,0.)*(.6+.4*sin(time*3.+uv.x*300.)); return vec4(c/(1.+c*.22),1.); }` }] };
