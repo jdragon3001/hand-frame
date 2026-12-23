@@ -21,7 +21,7 @@ export function createRecorder({ canvas, width = canvas.width, height = canvas.h
   const maxFrames = Math.round(maxMinutes * 60 * fps);
   const stats = { frames: 0, duplicated: 0, dropped: 0, bytes: 0 };
   let state = 'idle', error = null, ready = null, encoder, output, video, audio, dest;
-  let t0 = 0, next = 0, last = null, unwritten = 0, mux = Promise.resolve(), wake = null, scaler = null;
+  let t0 = 0, lastStamp = 0, next = 0, last = null, unwritten = 0, mux = Promise.resolve(), wake = null, scaler = null;
   const queue = [];               // { frame, slot, end }: show `frame` for the slots [slot, end)
 
   const fail = e => {
@@ -104,6 +104,7 @@ export function createRecorder({ canvas, width = canvas.width, height = canvas.h
     // faster than fps) or the encoder is behind (the gap is filled with the picture before it, so time stays right).
     frame(timestampMs = performance.now(), source = canvas) {
       if (state !== 'recording' || error) return false;
+      lastStamp = Math.abs(performance.now() - timestampMs) < 1000 ? timestampMs : 0;                       // 0: not running on the page's clock
       if (!last) { t0 = timestampMs; audio?.begin(timestampMs); }
       const at = (timestampMs - t0) * fps / 1000;
       // A frame owns the next slot when it is within 3/4 of a slot of it. The slack stops a display that runs at
@@ -133,6 +134,8 @@ export function createRecorder({ canvas, width = canvas.width, height = canvas.h
     async stop() {
       if (state !== 'recording') throw new Error('This recorder is not recording.');
       state = 'stopping';
+      // Pictures the encoder had no room for at the end still count: hold the last one until now, so the length is true.
+      if (last && lastStamp && performance.now() - lastStamp < 3000) { const end = Math.min(maxFrames, Math.round((performance.now() - t0) * fps / 1000)); if (end > next) { push(last.clone(), next, end); stats.duplicated += end - next; stats.frames = next = end; audio?.keepUp(next / fps); } }
       try {
         await ready;
         if (!next) throw new Error('Nothing was recorded: no frame was drawn between start and stop.');

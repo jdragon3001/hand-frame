@@ -99,7 +99,7 @@ export function createUI(d, store, { openCamera }) {
   root.append(dropz, bar, liveRec, panel, h('footer.dock', {}, fams, h('div.hide.down', {}, strip)), nowEl, hint, toastEl, help, file, song, boot); drawFams(); fill(); rest(6000);
   const shape = () => { body.dataset.stage = S().stage; body.style.setProperty('--stage', S().stage === 'wide' ? '16/9' : '9/16'); }; shape();
   store.on((s, p) => { if (s.look !== p.look) { d.setLook(s.look); mark(); } if (s.stage !== p.stage) shape(); if (s.favourites !== p.favourites || (fam === 'stacks' && s.saved !== p.saved)) fill(); if (tab && !quiet && (s.look !== p.look || s.outside.layers !== p.outside.layers || s.saved !== p.saved || s.skeleton.on !== p.skeleton.on || s.graph !== p.graph || s.inverted !== p.inverted || s.auto.on !== p.auto.on)) draw(); });
-  d.on('gesture', ({ kind, x }) => { if (kind === 'tap') act.step(x.dir); }); d.on('problem', (p) => toast(p.message, 6000)); d.on('media', (m) => { if (m.status) toast(m.status, 20000); if (tab === 'media') draw(); });
+  d.on('gesture', ({ kind, x }) => { if (kind === 'tap') act.step(x.dir); }); d.on('problem', (p) => toast(p.message, 6000)); d.on('media', (m) => { if (m.status) toast(m.status.replace(/\.\.\.$/, '…'), 20000); if (tab === 'media') draw(); });
   d.on('loading', ({ kind, on }) => { if (on) toast(kind === 'person' ? 'Learning to see you…' : 'Learning to see depth…', 15000); else toastEl.classList.remove('on'); });
   let beatWait = false; d.audio.onBeat(() => { beatWait = true; });
   return { act, toast, say, showCard, hideCard, h, DEMO, booted: () => { if (boot.isConnected) { boot.classList.add('gone'); setTimeout(() => boot.remove(), 700); } },

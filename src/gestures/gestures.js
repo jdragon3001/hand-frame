@@ -7,6 +7,9 @@ const SHUT = 0.26, OPEN = 0.46;
 export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) {
   const H = [0, 1].map(() => ({ gap: 1, size: 0, tip: [0, 0], shut: false, shutAt: -9, openAt: -9, lastOpen: -9, seen: -9, hist: [], grab: null, tapOk: false })); let twist = 0, coolThrow = -9, coolTap = -9, steady = 0, two = null, sureT = -9;
   const dist = (lm, h, a, b, A) => Math.hypot((lm[(h * 21 + a) * 3] - lm[(h * 21 + b) * 3]) * A, lm[(h * 21 + a) * 3 + 1] - lm[(h * 21 + b) * 3 + 1]);
+  // true size, whichever way the palm faces: bone lengths with depth put back in
+  const L3 = (lm, h, a, b, A) => Math.hypot((lm[(h * 21 + a) * 3] - lm[(h * 21 + b) * 3]) * A, lm[(h * 21 + a) * 3 + 1] - lm[(h * 21 + b) * 3 + 1], (lm[(h * 21 + a) * 3 + 2] - lm[(h * 21 + b) * 3 + 2]) * A * 0.8);
+  const big = (lm, h, A) => L3(lm, h, 0, 5, A) + L3(lm, h, 0, 9, A) + L3(lm, h, 0, 17, A) + L3(lm, h, 5, 17, A);
   const inside = (p, q, A) => { const c = [0, 1].map((k) => q.reduce((s, v) => s + v[k], 0) / 4); const g = q.map((v) => [c[0] + (v[0] - c[0]) * 1.15, c[1] + (v[1] - c[1]) * 1.15]); let s = false; for (let i = 0, j = 3; i < 4; j = i++) if (g[i][1] > p[1] !== g[j][1] > p[1] && p[0] < ((g[j][0] - g[i][0]) * (p[1] - g[i][1])) / (g[j][1] - g[i][1]) + g[i][0]) s = !s; return s; };
   return {
     get state() { return { H, twist }; },
@@ -16,7 +19,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
         const s = H[h], on = handOn[h] > 0.6; if (!on) { s.shut = false; s.tapOk = false; s.hist.length = 0; s.seen = -9; if (s.grab && handOn[h] < 0.05) release(s, t); continue; }
         if (s.seen < 0) s.seen = t; const size = Math.max(dist(lm, h, 0, 9, A), dist(lm, h, 5, 17, A) * 1.35, 0.02); s.size = size; s.gap = dist(lm, h, 4, 8, A) / size;
         s.tip = [(lm[(h * 21 + 4) * 3] + lm[(h * 21 + 8) * 3]) / 2, (lm[(h * 21 + 4) * 3 + 1] + lm[(h * 21 + 8) * 3 + 1]) / 2]; const palm = [lm[(h * 21 + 9) * 3], lm[(h * 21 + 9) * 3 + 1]];
-        s.hist.push({ t, size, gap: s.gap, tip: [...s.tip], palm }); while (s.hist.length > 2 && t - s.hist[0].t > 0.6) s.hist.shift();
+        s.hist.push({ t, size, big: big(lm, h, A), gap: s.gap, tip: [...s.tip], palm }); while (s.hist.length > 2 && t - s.hist[0].t > 0.6) s.hist.shift();
         const was = s.shut; if (!s.shut && s.gap < SHUT) { s.shut = true; s.shutAt = t; } else if (s.shut && s.gap > OPEN) { s.shut = false; s.openAt = t; } if (s.gap > OPEN) s.lastOpen = t;
         if (!was && s.shut) onShut(h, t, d, A); else if (s.shut && !s.grab && t - s.shutAt < 0.35 && pins.length) tryGrab(h, t, d, A); if (was && !s.shut) onOpen(h, t, d, A);
       }
@@ -26,8 +29,8 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
       twist += (want - twist) * 0.16; live.twist = Math.abs(twist) < 0.004 ? null : twist;
       // ---- push
       if (up && live.presence > 0.7 && steady > 0.35 && t - coolThrow > 1.6 && !H[0].grab && !H[1].grab) {
-        const g = H.map((s) => { const old = s.hist.find((x) => t - x.t < 0.26); return old && t - old.t > 0.12 ? { k: Math.log(s.size / old.size), v: Math.log(s.size / old.size) / (t - old.t), m: Math.hypot((s.hist.at(-1).palm[0] - old.palm[0]) * A, s.hist.at(-1).palm[1] - old.palm[1]) / s.size } : { k: 0, v: 0, m: 9 }; });
-        if (g.every((x) => x.k > 0.145 && x.v > 0.75 && x.m < 1.1) && live.shape.open > 0.12) { coolThrow = t; steady = 0; const c = live.shape.center, p = d.pin(live.shape.quad.map((q) => [...q]), { scale: 0.74, to: [c[0] + (c[0] - 0.5) * 0.06, Math.min(0.9, c[1] + 0.03)], move: true }); if (p) { live.hold = true; live.holdUntil = t * 1000 + 1300; emit('throw', p); } }
+        const g = H.map((s) => { const old = s.hist.find((x) => t - x.t < 0.3), now = s.hist.at(-1); if (!old || t - old.t < 0.12) return { k: 0, v: 0, m: 9, f: 9 }; const k = Math.log(now.big / old.big); return { k, v: k / (t - old.t), m: Math.hypot((now.palm[0] - old.palm[0]) * A, now.palm[1] - old.palm[1]) / s.size, f: Math.abs(now.gap - old.gap) }; });
+        if (g.every((x) => x.k > 0.16 && x.m < 0.75 && x.f < 0.35) && g[0].k + g[1].k > 0.42 && Math.abs(g[0].k - g[1].k) < 0.2 && live.shape.open > 0.03) { coolThrow = t; steady = 0; const c = live.shape.center, p = d.pin(live.shape.quad.map((q) => [...q]), { scale: 0.74, to: [c[0] + (c[0] - 0.5) * 0.06, Math.min(0.9, c[1] + 0.03)], move: true }); if (p) { live.hold = true; live.holdUntil = t * 1000 + 1300; emit('throw', p); } }
       }
       // ---- hanging panes
       for (const [h, s] of H.entries()) if (s.grab) { const g = s.grab, p = g.pin; if (p.leaving || !pins.includes(p)) { s.grab = null; continue; }
