@@ -11,14 +11,14 @@ precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void mai
 // the room outside: dim, soft, less colour, a coloured light, a gentle vignette
 const clampStep = (v, to, by) => v + Math.max(-by, Math.min(by, to - v));
 const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift; uniform vec3 gColor;` + IO + `void main(){
-  vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; c=mix(c,vec3(luma(c)),gMono);
+  vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; float tint=1.-pow(1.-gTint,1.8); vec3 lampC=pow(gColor,vec3(1.45)); c=mix(c,vec3(luma(c)),1.-pow(1.-gMono,1.8));
   vec3 l=toLin(c); float y=luma(l), deep=smoothstep(.1,.45,gDim); vec2 q=(v_uv-.5)*vec2(min(aspect,1.4),1.);
   // one coloured lamp from the upper left, its cooler echo from the right: light that falls off, not a filter
-  vec2 a=(v_uv-vec2(.16,.7))*vec2(aspect,1.), b=(v_uv-vec2(.96,.42))*vec2(aspect,1.); vec3 cool=vec3(gColor.b*.75,gColor.g*.6,gColor.r); float la=.17+1.35*exp(-dot(a,a)*1.5), lb=.5*exp(-dot(b,b)*2.4);
-  l=mix(l,(l*1.7+y*.12)*(gColor*la+cool*lb),gTint); l*=1.-gVignette*smoothstep(.25,.95,length(q));
+  vec2 a=(v_uv-vec2(.16,.7))*vec2(aspect,1.), b=(v_uv-vec2(.96,.42))*vec2(aspect,1.); vec3 cool=vec3(gColor.b*.8,gColor.g*.4,gColor.r); float la=.17+1.35*exp(-dot(a,a)*1.5), lb=.34*exp(-dot(b,b)*2.4);
+  l=mix(l,(l*1.7+y*.12)*(lampC*1.25*la+cool*lb),tint); l*=1.-gVignette*smoothstep(.25,.95,length(q));
   float avg=luma(toLin(textureLod(src,vec2(.5),12.).rgb)), keep=pow(1.-gDim,1.6); // a bright room goes down further, so the pane is always the brightest thing
   l*=keep*mix(1.,min(1.,.024/max(avg*keep,1e-3)),deep);
-  l*=mix(1.,mix(.3,1.75,texture(person,v_uv).r),gLift*deep); l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); // true blacks, and white walls that do not compete
+  l*=mix(1.,mix(.24,2.,smoothstep(.45,.95,texture(person,v_uv).r)),gLift*deep); l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); // true blacks, and white walls that do not compete
   fragColor=vec4(toSrgb(l),1.); }`;
 // the pane is a lamp: its mean colour, taken all over it and smoothed over a fifth of a second, falls on what is near
 const SPILL_FS = PRELUDE + `uniform sampler2D prev; uniform float seen;` + IO + `void main(){ vec3 s=vec3(0.); for(int y=0;y<6;y++)for(int x=0;x<8;x++){ vec2 k=(vec2(x,y)+.5)/vec2(8.,6.); s+=toLin(texture(src,mix(mix(quad[3],quad[2],k.x),mix(quad[0],quad[1],k.x),k.y)).rgb); } fragColor=vec4(mix(s/48.,texelFetch(prev,ivec2(0),0).rgb,seen),1.); }`;
@@ -29,9 +29,9 @@ ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(u
   vec3 bg=texture(scene,v_uv).rgb; float d=quadSDF(v_uv); float a=1.-smoothstep(-.75,.75,d); if(inverted>.5)a=1.-a;
   vec3 c=bg; float show=presence;
   if(a>0.){ vec4 k=t>=1.?vec4(B(v_uv),1.):transition(v_uv,paneUV(v_uv),t); c=mix(c,k.rgb,a*show*k.a); }
-  if(inverted<.5&&d>0.){ vec3 lamp=texelFetch(spill,ivec2(0),0).rgb; c=toSrgb(toLin(c)+toLin(texture(cam,v_uv).rgb)*lamp*(.9*exp(-d/70.)+.45*exp(-d/260.))*handLight*show); }
+  if(inverted<.5&&d>0.){ vec3 lamp=texelFetch(spill,ivec2(0),0).rgb; c=toSrgb(toLin(c)+toLin(texture(cam,v_uv).rgb)*lamp*(1.2*exp(-d/70.)+.8*exp(-d/280.))*handLight*show); }
   float line=exp(-abs(d)*abs(d)/(edge*edge+.01))*step(.01,edge), glow=exp(-max(abs(d),0.)/18.)*edgeGlow; c+=edgeColor*(line+glow)*show;
-  float tip=1e5; for(int i=0;i<4;i++) tip=min(tip,length((v_uv-quad[i])/px)); float h=texture(hand,v_uv).r*front*mix(1.,smoothstep(9.,30.,tip),step(d,1.)); /* the corners reach the very tips */ vec3 hc=mix(d>0.&&inverted<.5?c:bg,texture(cam,v_uv).rgb,handLight*exp(-max(d,0.)/190.)); c=mix(c,hc,h*show); // the pane lights the fingers, and fades up the arm
+  float slim=min(length((quad[0]-quad[3])/px),length((quad[1]-quad[2])/px)), near=clamp(slim*.16,6.,30.); float tip=1e5; for(int i=0;i<4;i++) tip=min(tip,length((v_uv-quad[i])/px)); float h=texture(hand,v_uv).r*front*mix(1.,smoothstep(near*.3,near,tip),step(d,1.)); /* the corners reach the very tips */ vec3 lit=toLin(texelFetch(spill,ivec2(0),0).rgb); lit/=max(max(lit.r,max(lit.g,lit.b)),.02); vec3 hc=mix(d>0.&&inverted<.5?c:bg,toSrgb(toLin(texture(cam,v_uv).rgb)*mix(vec3(1.,.62,.6),lit,.35)*1.2),handLight<=0.?0.:mix(handLight*exp(-d/190.),max(handLight,.92),step(d,0.))); c=mix(c,hc,h*show); // the pane lights the fingers, and fades up the arm
   fragColor=vec4(c,1.); }`;
 
 export class Engine {
