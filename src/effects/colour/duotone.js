@@ -1,0 +1,6 @@
+import { soft, TONE } from '../lib.js';
+export default { id: 'duotone', name: 'Duotone', blurb: 'Two inks, one poster', common: TONE,
+  params: { pair: { label: 'Inks', min: 0, max: 6, value: 0, step: 1, twist: true, wrap: true }, grain: { label: 'Grain', min: 0, max: 1, value: 0.4, music: 0.35 }, punch: { label: 'Contrast', min: 0, max: 1, value: 0.55 } },
+  passes: [...soft(26, 'wide', 0.25), { frag: `vec4 effect(vec2 uv){ float l=lift(lum(uv)), w=lift(luma(texture(pass_wide,uv).rgb)); l=sat(l+(l-w)*.7); l=mix(l,smoothstep(.12,.88,l),u_punch);
+    vec3 A[6]=vec3[6](vec3(.09,.02,.28),vec3(.02,.13,.17),vec3(.23,.02,.08),vec3(.03,.05,.24),vec3(.05,.12,.06),vec3(.13,.04,.2)); vec3 M[6]=vec3[6](vec3(.93,.16,.4),vec3(.93,.36,.2),vec3(.95,.45,.55),vec3(.1,.55,.82),vec3(.33,.6,.24),vec3(.36,.3,.92)); vec3 B[6]=vec3[6](vec3(1.,.83,.46),vec3(.99,.92,.77),vec3(1.,.93,.88),vec3(.86,1.,.72),vec3(1.,.95,.62),vec3(.68,1.,.93));
+    int i=int(mod(floor(u_pair),6.)); float g=(vnoise(uv/px*.7)+hash21(uv/px+floor(time*8.)))*.5-.5; l=sat(l+g*u_grain*.34*(1.-abs(l-.5))); vec3 a=toOklab(A[i]),m=toOklab(M[i]),b=toOklab(B[i]); vec3 c=fromOklab(l<.5?mix(a,m,l*2.):mix(m,b,l*2.-1.)); return vec4(c,1.); }` }] };

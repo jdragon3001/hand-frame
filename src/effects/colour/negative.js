@@ -1,0 +1,6 @@
+import { soft, TONE } from '../lib.js';
+export default { id: 'negative', name: 'Film negative', blurb: 'A strip of film held to the light', common: TONE,
+  params: { mask: { label: 'Orange base', min: 0, max: 1, value: 0.8, twist: true }, dust: { label: 'Dust', min: 0, max: 1, value: 0.5 }, lamp: { label: 'Lamp', min: 0, max: 1, value: 0.5, music: 0.4 } },
+  passes: [...soft(18, 'halo', 0.33), { frag: `vec4 effect(vec2 uv){ vec3 c=lift(texture(src,uv).rgb); vec3 h=lift(texture(pass_halo,uv).rgb); c=max(c,h*vec3(.95,.6,.5)); vec3 d=pow(sat(c),vec3(.8)); 
+    vec3 n=exp(-d*vec3(1.55,2.05,2.35)); vec3 base=mix(vec3(1.),vec3(1.,.60,.33),u_mask); vec3 o=n*base*(1.75+u_lamp*.7); float g=vnoise(uv/px*.55+floor(time*12.)*9.)+vnoise(uv/px*.9-floor(time*12.)*5.)-1.; o*=1.+g*.13;
+    float t=floor(time*6.); vec2 q=sq(uv); float s=0.; for(int i=0;i<4;i++){ vec2 a=hash22(vec2(float(i),t))*vec2(aspect,1.); vec2 v=q-a; float an=hash11(t+float(i)*3.)*6.; v=rot(an)*v; v.y+=sin(v.x*90.)*.002; s+=smoothstep(1.6*px.y,.0,abs(v.y))*step(abs(v.x),.012*hash11(float(i)+t*2.)); s+=smoothstep(2.4*px.y,1.*px.y,length(q-hash22(vec2(t,float(i)+9.))*vec2(aspect,1.))); } o+=s*u_dust*.55; float sc=smoothstep(1.2*px.x,0.,abs(uv.x-hash11(floor(time*2.))))*.25*u_dust; return vec4(o+sc,1.); }` }] };

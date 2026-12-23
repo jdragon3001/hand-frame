@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+// Contact sheet of every transition: node tools/transitions.mjs [id...]  -> out/transitions/sheet.jpg
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { withPage } from './browser.mjs';
+fs.mkdirSync('out/transitions', { recursive: true });
+await withPage('/lab.html', async (p) => { await p.waitForFunction(() => window.lab, null, { timeout: 15000 }); await p.evaluate(() => lab.open('/footage/real/default.mp4')); const all = await p.evaluate(() => lab.transitions()); const ids = process.argv.slice(2).length ? process.argv.slice(2) : all; const files = [];
+  const effects = await p.evaluate(() => lab.effects().map((e) => e.id)); const to = effects.includes('thermal') ? 'thermal' : effects.find((x) => x !== 'contour') || 'contour';
+  for (const id of ids) { const r = await p.evaluate(([id, to]) => lab.shots({ effect: to, params: to === 'contour' ? { hue: 0.55 } : {}, from: 'contour', transition: id, transitionTime: 1, fixed: true, at: [0.15, 0.35, 0.55, 0.8], t0: 3, type: 'image/jpeg', outW: 480 }), [id, to]); r.shots.forEach((s, i) => { const f = `out/transitions/${id}-${i}.jpg`; fs.writeFileSync(f, Buffer.from(s.split(',')[1], 'base64')); files.push(f); }); console.log(id, r.errors.join('\n') || 'ok'); }
+  fs.writeFileSync('out/transitions/list.txt', files.map((f) => `file '${process.cwd()}/${f}'\nduration 1`).join('\n')); execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'out/transitions/list.txt', '-vf', `tile=4x${ids.length}:padding=3`, '-frames:v', '1', 'out/transitions/sheet.jpg']); }); process.exit(0);

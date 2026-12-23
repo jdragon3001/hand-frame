@@ -1,0 +1,9 @@
+import { TONE } from '../lib.js';
+const RAMP = ' .\'`:-~=+*ixcnzoeaXYUO0QKBNMW#%@', EDGE = '|/-\\';
+export default { id: 'ascii', name: 'ASCII', blurb: 'You, typed', mips: true, common: TONE,
+  params: { size: { label: 'Letter size', min: 10, max: 40, value: 17, twist: true }, tone: { label: 'Colour', type: 'choice', options: ['Camera', 'Green', 'Amber', 'Paper'], value: 'Camera' }, flick: { label: 'Typing', min: 0, max: 1, value: 0.3, music: 0.6 } },
+  textures: { glyphs: () => { const c = new OffscreenCanvas(64 * 36, 96), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 84px Menlo, monospace'; [...(RAMP.padEnd(32, '@').slice(0, 32) + EDGE)].forEach((ch, i) => g.fillText(ch, i * 64 + 32, 50)); return c; } },
+  frag: `vec4 effect(vec2 uv){ vec2 cell=px*vec2(u_size*.62,u_size); vec2 id=floor(uv/cell), f=fract(uv/cell); vec2 c=(id+.5)*cell; float lod=log2(max(u_size*.6*px.y*float(textureSize(src,0).y),1.)); vec3 col=lift(textureLod(src,c,lod).rgb); float l=luma(col);
+    vec2 g=sobel(c,u_size*.42); float m=length(g); l=pow(l,1.15); float n=hash21(id+floor(time*9.)*7.); float idx=floor(sat(l+(n-.5)*.09*u_flick*3.)*31.); if(m>.13+.1*l){ float a=atan(g.y,g.x); a=mod(a+PI/8.,PI); idx=32.+floor(a/PI*4.); } if(n>1.-.012*u_flick*3.) idx=floor(hash21(id*3.+time)*31.);
+    vec2 gu=vec2((idx+clamp(f.x,.02,.98))/36.,f.y); float on=textureGrad(glyphs,gu,dFdx(uv)/cell/vec2(36.,1.),dFdy(uv)/cell/vec2(36.,1.)).r; on=smoothstep(.2,.75,on);
+    vec3 ink=u_tone<.5?mix(vec3(l),col/max(l,.08)*max(l,.25),.95)*2.1+.10:u_tone<1.5?vec3(.25,1.,.45)*(.35+l):u_tone<2.5?vec3(1.,.66,.18)*(.35+l):vec3(.08); vec3 bg=u_tone<2.5?ink*.16:vec3(.94,.93,.9); if(u_tone>2.5) on*=1.; return vec4(mix(bg,ink,on),1.); }` };

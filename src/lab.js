@@ -38,8 +38,9 @@ const lab = (window.lab = {
       shape.update(opts.fixed ? [[0.27, 0.86], [0.74, 0.8], [0.72, 0.24], [0.3, 0.3]] : full ? [[-0.01, 1.01], [1.01, 1.01], [1.01, -0.01], [-0.01, -0.01]] : tips, eng.aspect);
       if (full || opts.fixed) handOn[0] = handOn[1] = 0;
       const f = { now: t0 + t, dt: 1 / fps, camera: vf && { src: vf, w: clip.w, h: clip.h, mirror: opts.mirror !== false }, lm, handOn,
-        panes: [{ key: 'live', shape, presence: 1, look, t: 1, twist: opts.twist ?? null, front: full ? 0 : 1 }], outside: opts.outside || { grade: { dim: 0.45, tint: 0.35, color: [1, 0.72, 0.85], vignette: 0.6 } },
+        panes: [{ key: 'live', shape, presence: 1, look, prevLook: opts.from && { layers: [{ id: opts.from, uid: 2 }] }, transition: opts.transition, t: opts.from ? Math.min(0.999, t / (opts.transitionTime || 1)) : 1, twist: opts.twist ?? null, front: full ? 0 : 1 }], outside: opts.outside || { grade: { dim: 0.45, tint: 0.35, color: [1, 0.72, 0.85], vignette: 0.6 } },
         skeleton: full || opts.fixed || opts.skeleton === false ? null : {}, audio: opts.audio ? { on: true, ...opts.audio, uniforms: opts.audio } : null, refScale: opts.refScale };
+      if (i === 0 && opts.transition) eng.compProgram(opts.transition), eng.comp.get(opts.transition).finish();
       if (i === 0) { eng.stack('live', look).forEach((e) => e.layer.passes.forEach((p) => p.prog.finish())); eng.pGrade.finish(); eng.compProgram('').finish?.(); Object.values(eng.res).forEach((p) => p?.finish?.()); }
       eng.frame(f); vf?.close(); frames++;
       if (onFrame) await onFrame(i, t);
