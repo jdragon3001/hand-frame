@@ -1,4 +1,4 @@
-import { PAST, TONE } from '../lib.js'; import { WHO } from './echo.js';
+import { PAST, TONE } from '../lib.js'; import { WHO } from '../lib.js';
 export default { id: 'slitscan', name: 'Slit scan', blurb: 'Every row is a different moment', needs: ['history', 'person'], common: TONE + PAST + WHO.glsl, uniforms: WHO.uniforms, frame: WHO.frame,
   params: { span: { label: 'Stretch', min: 0.2, max: 2.9, value: 1.8, twist: true, music: 0.15 }, way: { label: 'Direction', type: 'choice', options: ['Up', 'Across', 'Ring'], value: 'Up' } },
   // each slice is one moment of a body that also turns and sways a little, so standing still already makes a ribbon

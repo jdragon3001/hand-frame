@@ -1,6 +1,9 @@
 import { soft, TONE } from '../lib.js';
-export default { id: 'infrared', name: 'Infrared', blurb: 'Aerochrome film: pink world, porcelain skin', common: TONE,
-  params: { shift: { label: 'Pink', min: 0, max: 1, value: 0.55, twist: true }, bloom: { label: 'Bloom', min: 0, max: 1, value: 0.5, music: 0.5 } },
-  passes: [...soft(24, 'halo', 0.25), { frag: `vec4 effect(vec2 uv){ vec3 c=lift(texture(src,uv).rgb); float l=luma(c); vec3 o=toOklab(c); float warm=sat((o.y+o.z*.9)*5.+.05), cool=sat((-o.z)*7.), green=sat(-o.y*9.);
-    float ir=sat(l*.8+warm*.32+green*.5-cool*.25); vec3 skin=mix(vec3(.18,.03,.12),vec3(1.,.93,.9),smoothstep(.05,.85,ir)); vec3 pink=mix(vec3(.25,.0,.12),mix(vec3(1.,.42,.55),vec3(1.,.2,.62),u_shift),smoothstep(.0,.75,l)); vec3 teal=mix(vec3(.0,.07,.13),vec3(.55,.92,.95),l);
-    float w=smoothstep(.15,.75,warm)*(1.-smoothstep(.55,1.,length(o.yz)*5.)); vec3 r=mix(teal,pink,smoothstep(-.012,.045,o.y*.6+o.z)); r=mix(r,skin,w*.62); vec3 b=lift(texture(pass_halo,uv).rgb); float bl=luma(b); r=1.-(1.-r)*(1.-pow(bl,1.6)*vec3(1.,.55,.7)*u_bloom*.75); r+=(hash21(uv/px+floor(time*14.))-.5)*.06; return vec4(sat(r),1.); }` }] };
+import { meter, SKIN } from '../lib.js';
+export default { id: 'infrared', name: 'Infrared', blurb: 'Aerochrome film: crimson world, porcelain skin', needs: ['person'], common: TONE + SKIN,
+  params: { shift: { label: 'Crimson', min: 0, max: 1, value: 0.5, twist: true }, bloom: { label: 'Bloom', min: 0, max: 1, value: 0.5, music: 0.5 } },
+  passes: [meter, ...soft(7), ...soft(40, 'halo', 0.25), { frag: `vec4 effect(vec2 uv){ vec4 m=texture(pass_meter,vec2(.5)); vec3 s=texture(pass_soft,uv).rgb, hs=texture(pass_halo,uv).rgb; float raw=lum(uv), l=raw/m.g, p=smoothstep(.35,.65,texture(person,uv).r), k=max(skinAt(s,m),skinAt(hs,m)*smoothstep(.75,1.05,raw/m.g));
+      vec2 pq=paneUV(uv)-.5; float ring=0.; for(int i=0;i<6;i++){ float a=float(i)*TAU/6.; ring+=skinAt(texture(pass_soft,uv+vec2(cos(a),sin(a))*46.*px).rgb,m)/6.; } k=max(k,smoothstep(.5,.78,ring)); float r=raw/(m.b*2.2)*(1.15-1.5*dot(pq,pq)); r=smoothstep(.05,1.,r/(r+.5)*1.3); float turnv=(u_shift-.5)*.7+.1*sin(time*.4+uv.x*4.+uv.y*2.); // room: teal shadows, crimson light
+      vec3 room=mix(vec3(.0,.05,.075),vec3(.0,.24,.27),smoothstep(0.,.42,r)); room=mix(room,mix(vec3(.15,.0,.045),vec3(.68,.015,.12),smoothstep(.3,.95,r)),smoothstep(.36,.6,r+turnv)); 
+      float t=l/(l+.75)*1.7; vec3 iv=mix(vec3(.13,.03,.07),vec3(.74,.56,.5),smoothstep(.15,.68,t)); iv=mix(iv,vec3(1.,.955,.87),smoothstep(.6,1.2,t)); vec3 cl=mix(vec3(.01,.05,.07),vec3(.12,.5,.54),smoothstep(.1,.75,t)); cl=mix(cl,vec3(.72,.93,.9),smoothstep(.75,1.3,t)); cl=mix(vec3(.16,.0,.05)+vec3(.5,.03,.1)*t,cl,smoothstep(.3,.6,t));
+      vec3 c=mix(room,mix(cl,iv,k),p); float hl=luma(hs)/m.g; float b=pow(sat(hl*.8),2.)*u_bloom; c=1.-(1.-c)*(1.-b*vec3(.42,.12,.15)*(1.-.4*p)); c+=(vnoise(uv/px*.7+floor(time*10.)*7.)-.5)*.035; return vec4(sat(c),1.); }` }] };
