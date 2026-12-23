@@ -24,7 +24,7 @@ export class HandFilter {
   sample(t) {
     this.slots.forEach((s, k) => { const o = this.out[k], ago = Math.max(0, t - s.seen); o.id = s.id; o.scale = s.scale;
       if (s.seen < 0) return; const lead = 0.09 * (1 - Math.exp(-ago / 0.09)); for (let i = 0; i < 63; i++) o.lm[i] = s.x[i] + (i % 3 === 2 ? 0 : s.v[i] * lead);
-      const grow = Math.min(1, (s.seen - s.since) / 0.1 + 0.3), hide = Math.min(1, Math.max(0, (ago - 0.1) / 0.35)); o.presence = grow * (1 - hide); o.on = o.presence > 0; o.state = !o.on ? 'gone' : s.live ? 'live' : 'coast';
+      const grow = Math.min(1, (s.seen - s.since) / 0.1 + 0.3), hide = Math.min(1, Math.max(0, (ago - (s.live ? 0.7 : 0.1)) / 0.35)); o.presence = grow * (1 - hide); o.on = o.presence > 0; o.state = !o.on ? 'gone' : s.live ? 'live' : 'coast';
       o.vel[0] = s.v[27]; o.vel[1] = s.v[28]; const g = this.dist(o.lm, o.lm, 4, 8) / s.scale; o.pinch = Math.min(1, Math.max(0, 1 - (g - 0.18) / 0.5)); });
     return this.out;
   }
