@@ -1,0 +1,120 @@
+// Joins everything drawn: camera -> outside look -> panes (each with its own look) -> hands in front -> overlay.
+import { createGL, Program, Target, PingPong, FULL_VS } from '../gl/gl.js';
+import { PRELUDE } from './prelude.js';
+import { Layer } from './layer.js';
+import { Resources } from './resources.js';
+import { Skeleton } from './overlay.js';
+
+const IO = '\nin vec2 v_uv; out vec4 fragColor;\n';
+const BLIT_FS = `#version 300 es
+precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void main(){ o=vec4(texture(src,v_uv).rgb,1.); }`;
+// the room outside: dim, soft, less colour, a coloured light, a gentle vignette
+const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette; uniform vec3 gColor;` + IO + `void main(){
+  vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; c=mix(c,vec3(luma(c)),gMono);
+  vec3 l=toLin(c); float y=luma(l); l=mix(l,l*gColor*1.7+gColor*y*.12,gTint); vec2 q=(v_uv-.5)*vec2(min(aspect,1.4),1.); l*=1.-gVignette*smoothstep(.25,.95,length(q));
+  l*=pow(1.-gDim,1.6); l=mix(l,l*l*(3.-2.*sqrt(max(l,0.))),0.); fragColor=vec4(toSrgb(l),1.); }`;
+const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB; uniform float presence, t, edge, edgeGlow, front, inverted, handLight; uniform vec3 edgeColor;
+vec3 A(vec2 uv){return texture(picA,uv).rgb;} vec3 B(vec2 uv){return texture(picB,uv).rgb;}
+${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(uv),smoothstep(0.,1.,t)),1.); }'}
+` + IO + `void main(){
+  vec3 bg=texture(scene,v_uv).rgb; float d=quadSDF(v_uv); float a=1.-smoothstep(-.75,.75,d); if(inverted>.5)a=1.-a;
+  vec3 c=bg; float show=presence;
+  if(a>0.){ vec4 k=t>=1.?vec4(B(v_uv),1.):transition(v_uv,paneUV(v_uv),t); c=mix(c,k.rgb,a*show*k.a); }
+  float line=exp(-abs(d)*abs(d)/(edge*edge+.01))*step(.01,edge), glow=exp(-max(abs(d),0.)/18.)*edgeGlow; c+=edgeColor*(line+glow)*show;
+  float h=texture(hand,v_uv).r*front; vec3 hc=mix(bg,texture(cam,v_uv).rgb,handLight); c=mix(c,hc,h*show);
+  fragColor=vec4(c,1.); }`;
+
+export class Engine {
+  constructor(canvas, { w = 1920, h = 1080, effects, transitions = new Map(), handMask = null }) {
+    canvas.width = w; canvas.height = h; this.canvas = canvas; this.gl = createGL(canvas); this.effects = effects; this.transitions = transitions;
+    this.pBlit = new Program(this.gl, FULL_VS, BLIT_FS, 'blit'); this.pBlit.finish();
+    this.pGrade = new Program(this.gl, FULL_VS, GRADE_FS, 'grade');
+    this.comp = new Map(); this.stacks = new Map(); this.skeleton = new Skeleton(this.gl); this.makeHandMask = handMask; this.frameNo = 0;
+    this.resize(w, h);
+  }
+  resize(w, h) {
+    const gl = this.gl; this.w = w; this.h = h; this.canvas.width = w; this.canvas.height = h; this.aspect = w / h;
+    for (const s of this.stacks.values()) s.forEach((e) => e.layer?.dispose()); this.stacks.clear();
+    this.scene?.dispose(); this.scene = new PingPong(gl, w, h); this.tmp?.dispose(); this.tmp = new Target(gl, w, h, { mips: true });
+    this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
+    this.handMask = this.makeHandMask ? this.makeHandMask(gl, w, h) : null;
+  }
+  blit(src, target) {
+    const gl = this.gl; if (target) target.bind(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); }
+    this.pBlit.use(); this.pBlit.set({ src }).draw();
+  }
+  def(id) { return this.effects.get(id); }
+  /** Layers wanted by a look, with their live state kept between frames under `key`. */
+  stack(key, look) {
+    const old = this.stacks.get(key) || []; const used = new Set();
+    const list = (look?.layers || []).filter((l) => l.on !== false && this.def(l.id)).map((l) => {
+      const def = this.def(l.id); let e = old.find((o) => !used.has(o) && o.def === def && (o.uid === l.uid || !l.uid)) || { def, uid: l.uid };
+      used.add(e); e.layer ||= new Layer(this.gl, def, this.w, this.h); e.spec = l; return e;
+    });
+    for (const o of old) if (!used.has(o)) o.layer.dispose();
+    if (list.length) this.stacks.set(key, list); else this.stacks.delete(key);
+    return list;
+  }
+  drop(key) { (this.stacks.get(key) || []).forEach((e) => e.layer.dispose()); this.stacks.delete(key); }
+  needsOf(look, set) { for (const l of look?.layers || []) if (l.on !== false) for (const n of this.def(l.id)?.needs || []) set.add(n); return set; }
+  runStack(key, look, ctx, input = this.res.cam.tex) {
+    let t = input;
+    for (const e of this.stack(key, look)) {
+      const x = e.def.media ? ctx.mediaUniforms?.(e.spec) : null;
+      if (e.def.media && !x) continue;
+      t = e.layer.render(t, x ? { ...ctx, uniforms: { ...ctx.uniforms, ...x } } : ctx, e.spec.params, e.spec.mix ?? 1);
+      e.tex = t;
+    }
+    return t;
+  }
+  compProgram(id) {
+    let p = this.comp.get(id || ''); if (!p) { p = new Program(this.gl, FULL_VS, COMP_FS(id && this.transitions.get(id)?.frag), 'pane ' + (id || 'fade')); this.comp.set(id || '', p); }
+    return p.ready ? p : (this.comp.get('') || p);
+  }
+  /**
+   * One screen refresh.
+   * f = { now, dt, camera:{src,w,h,mirror,gain}|null (only when new), lm: Float32Array(126) stage uv, handOn:[a,b],
+   *   panes:[{key, shape:PaneShape, presence, look, prevLook, t, transition, twist, live}], outside:{look, grade}, inverted,
+   *   edge:{width,glow,color}, skeleton:{...}|null, audio, mediaUniforms(spec), overlay(engine,ctx) }
+   */
+  frame(f) {
+    const gl = this.gl, r = this.res; this.frameNo++;
+    const base = {
+      aspect: this.aspect, px: [1 / 1080 / this.aspect * (f.refScale || 1), 1 / 1080 * (f.refScale || 1)], res: [this.w, this.h], time: f.now % 3600, dt: f.dt,
+      lm: f.lm, handOn: f.handOn, beat: 0, bass: 0, mid: 0, high: 0, level: 0, ...(f.audio?.on ? f.audio.uniforms : {}),
+      quad: [0, 0, 1, 0, 1, 1, 0, 1], paneInv: [1, 0, 0, 0, 1, 0, 0, 0, 1], open: 1, paneCenter: [0.5, 0.5], paneAngle: 0, paneAspect: this.aspect,
+    };
+    const needs = new Set(['hand']);
+    for (const p of f.panes) { this.needsOf(p.look, needs); if (p.prevLook) this.needsOf(p.prevLook, needs); }
+    this.needsOf(f.outside.look, needs); f.extraNeeds?.forEach((n) => needs.add(n)); this.needs = needs;
+    if (f.camera) r.setCamera(f.camera.src, f.camera.w, f.camera.h, f.camera.mirror !== false, f.camera.gain || 1);
+    if (this.handMask && (f.camera || f.moved) && (f.handOn[0] || f.handOn[1])) r.hand = this.handMask.render({ cam: r.cam.tex, lm: f.lm, handOn: f.handOn, aspect: this.aspect, w: this.w, h: this.h }) || r.black;
+    else if (!(f.handOn[0] || f.handOn[1])) r.hand = r.black;
+    r.update(needs, { ...base, ...r.uniforms() }, f.now, !!f.camera);
+    const uni = { ...base, ...r.uniforms() };
+    const ctx = { engine: this, gl, now: f.now, dt: f.dt, blit: (s, t) => this.blit(s, t), uniforms: uni, audio: f.audio, twist: null, mediaUniforms: f.mediaUniforms };
+    this.ctx = ctx;
+    // outside
+    const out = this.runStack('outside', f.outside.look, ctx);
+    const g = f.outside.grade || {}; this.blit(out, this.tmp); if ((g.blur || 0) > 0.5) this.tmp.mipmap();
+    this.scene.write.bind();
+    if (this.pGrade.use()) this.pGrade.set({ ...uni, src: this.tmp, gDim: g.dim ?? 0, gBlur: g.blur ?? 0, gMono: g.mono ?? 0, gTint: g.tint ?? 0, gVignette: g.vignette ?? 0, gColor: g.color || [1, 1, 1] }).draw();
+    this.scene.swap();
+    for (const p of f.panes) {
+      if (p.presence <= 0.002) continue;
+      const s = p.shape, u = { ...uni, quad: s.quad.flat(), paneInv: s.inv, open: s.open, paneCenter: s.center, paneAngle: s.angle, paneAspect: s.sheetAspect };
+      const c = { ...ctx, uniforms: u, twist: p.twist ?? null, pane: p };
+      const B = this.runStack(p.key, p.look, c); const tr = p.prevLook && p.t < 1; const A = tr ? this.runStack(p.key + ':old', p.prevLook, c) : B;
+      if (!tr && this.stacks.has(p.key + ':old')) this.drop(p.key + ':old');
+      const prog = this.compProgram(tr ? p.transition : ''); if (!prog.use()) continue;
+      this.scene.write.bind();
+      prog.set({ ...u, scene: this.scene.read, picA: A, picB: B, t: tr ? p.t : 1, presence: p.presence, edge: f.edge?.width ?? 0, edgeGlow: f.edge?.glow ?? 0, edgeColor: f.edge?.color || [1, 1, 1], front: p.front ?? 1, inverted: f.inverted ? 1 : 0, handLight: f.handLight ?? 0.35 }).draw();
+      this.scene.swap();
+    }
+    if (f.skeleton) { this.scene.read.bind(); this.skeleton.draw(uni, f.skeleton); }
+    f.overlay?.(this, ctx, this.scene);
+    this.blit(this.scene.read, null);
+  }
+  /** Shader errors of everything in use, for the interface and tests. */
+  errors() { return [...this.stacks.values()].flat().map((e) => e.layer.error).concat([...this.comp.values()].map((p) => p.error), [this.pGrade.error, this.skeleton.p.error]).filter(Boolean); }
+}

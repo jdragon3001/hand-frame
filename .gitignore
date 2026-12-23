@@ -1,0 +1,12 @@
+node_modules
+footage/
+out/
+.cache
+*.mjpeg
+public/models
+.DS_Store
+clips/
+.venv/
+.x/
+*.part
+public/wasm
