@@ -1,3 +1,4 @@
+import { quadToUnit } from './pane.js';
 // Joins everything drawn: camera -> outside look -> panes (each with its own look) -> hands in front -> overlay.
 import { createGL, Program, Target, PingPong, FULL_VS } from '../gl/gl.js';
 import { PRELUDE } from './prelude.js';
@@ -126,7 +127,8 @@ export class Engine {
     for (const p of f.panes) {
       if (p.presence <= 0.002) continue;
       const s = p.shape, u = { ...uni, quad: s.quad.flat(), paneInv: s.inv, open: s.open, paneCenter: s.center, paneAngle: s.angle, paneAspect: s.sheetAspect };
-      const c = { ...ctx, uniforms: u, twist: p.twist ?? null, pane: p };
+      const A1 = this.aspect, whole = f.inverted && { quad: [0, 1, 1, 1, 1, 0, 0, 0], paneInv: quadToUnit([[0, 1], [A1, 1], [A1, 0], [0, 0]]), open: 1, paneCenter: [0.5, 0.5], paneAngle: 0, paneAspect: A1 }; // inside out: the effect fills the whole stage, so it is laid out on that, not on the pane it leaves free
+      const c = { ...ctx, uniforms: whole ? { ...u, ...whole } : u, twist: p.twist ?? null, pane: p };
       let B; if (p.photo) B = this.photo(p, c, u, f.dt); else { this.dropStill(p.key); B = this.runStack(p.key, p.look, c); } const tr = p.prevLook && p.t < 1; const A = tr ? this.runStack(p.key + ':old', p.prevLook, c) : B;
       if (!tr && this.stacks.has(p.key + ':old')) this.drop(p.key + ':old');
       const prog = this.compProgram(tr ? p.transition : ''); if (!prog.use()) continue;
