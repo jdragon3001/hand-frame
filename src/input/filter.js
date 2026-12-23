@@ -14,8 +14,8 @@ export class HandFilter {
       const straight = known ? c(...A) <= c(...B) : (hs[0].lm[27] < hs[1].lm[27]) !== this.mirror; pick = straight ? [hs[0], hs[1]] : [hs[1], hs[0]]; }
     else if (hs.length === 1) { const a = cost(S[0], hs[0]), b = cost(S[1], hs[0]); const k = a == null && b == null ? first(hs[0]) : (a ?? 9) <= (b ?? 9) ? 0 : 1; const best = k ? b : a; pick[best != null && best > 0.45 ? first(hs[0]) : k] = hs[0]; }
     S.forEach((s, k) => { const h = pick[k]; if (!h) return void (s.live = false);
-      const face = (l) => ((l[15] - l[0]) * (l[52] - l[1]) - (l[51] - l[0]) * (l[16] - l[1])) * this.aspect / size(l) ** 2, was = face(s.x), is = face(h.lm); // which way the palm looks; turning round goes through edge-on (0), it cannot jump
-      if (t - s.seen < 0.3 && ((h.label !== s.label && s.label) || (was * is < 0 && Math.min(Math.abs(was), Math.abs(is)) > 0.1))) { // a hand cannot become the other hand: half out of the picture, the finder sometimes mirrors it. Keep its shape and only carry it along, for half a second at most
+      const face = (l) => ((l[15] - l[0]) * (l[52] - l[1]) - (l[51] - l[0]) * (l[16] - l[1])) * this.aspect / size(l) ** 2, was = face(s.x), is = face(h.lm); // which way the palm looks; turning round goes through edge-on (0), it cannot jump. (The finder's own left/right name flickers and is no help.)
+      if (t - s.seen < 0.3 && was * is < 0 && Math.min(Math.abs(was), Math.abs(is)) > 0.2) { // a hand cannot become the other hand: half out of the picture, the finder sometimes mirrors it. Keep its shape and only carry it along, for half a second at most
         let far = 0; const sz = size(s.x); for (const i of [4, 8, 20]) far += Math.hypot((h.lm[i * 3] - s.x[i * 3]) * this.aspect, h.lm[i * 3 + 1] - s.x[i * 3 + 1]) / 3;
         if (far > 0.45 * sz && t - (s.odd ??= t) < 0.5) { const c = (l, k) => (l[k] + l[15 + k] + l[27 + k] + l[39 + k] + l[51 + k]) / 5; for (const k of [0, 1]) { const by = c(h.lm, k) - c(s.x, k); for (let i = 0; i < N; i++) { s.x[i * 3 + k] += by; s.v[i * 3 + k] *= 0.5; } } s.seen = t; s.live = true; return; } }
       s.odd = null;

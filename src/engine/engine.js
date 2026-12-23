@@ -23,7 +23,7 @@ const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift
   fragColor=vec4(toSrgb(l),1.); }`;
 // the pane is a lamp: its mean colour, taken all over it and smoothed over a fifth of a second, falls on what is near
 const SPILL_FS = PRELUDE + `uniform sampler2D prev; uniform float seen;` + IO + `void main(){ vec3 s=vec3(0.); for(int y=0;y<6;y++)for(int x=0;x<8;x++){ vec2 k=(vec2(x,y)+.5)/vec2(8.,6.); s+=toLin(texture(src,mix(mix(quad[3],quad[2],k.x),mix(quad[0],quad[1],k.x),k.y)).rgb); } fragColor=vec4(mix(s/48.,texelFetch(prev,ivec2(0),0).rgb,seen),1.); }`;
-const PHOTO_FS = PRELUDE + `uniform mat3 back; uniform float flash;` + IO + `void main(){ vec3 q=back*vec3(paneUV(v_uv),1.); vec3 c=texture(src,q.xy/q.z/vec2(aspect,1.)).rgb; fragColor=vec4(mix(c,vec3(1.),flash),1.); }`; // a frozen pane: the picture it had, wherever it hangs now
+const PHOTO_FS = PRELUDE + `uniform mat3 back; uniform float flash,wide;` + IO + `void main(){ vec3 q=back*vec3(paneUV(v_uv),1.); vec3 c=texture(src,q.xy/q.z/vec2(wide,1.)).rgb; fragColor=vec4(mix(c,vec3(1.),flash),1.); }`; // a frozen pane: the picture it had, wherever it hangs now
 const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB, spill; uniform float presence, t, edge, edgeGlow, front, inverted, handLight; uniform vec3 edgeColor;
 vec3 A(vec2 uv){return texture(picA,uv).rgb;} vec3 B(vec2 uv){return texture(picB,uv).rgb;}
 ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(uv),smoothstep(0.,1.,t)),1.); }'}
@@ -47,7 +47,7 @@ export class Engine {
   resize(w, h) {
     const gl = this.gl; this.w = w; this.h = h; this.canvas.width = w; this.canvas.height = h; this.aspect = w / h;
     for (const s of this.stacks.values()) s.forEach((e) => e.layer?.dispose()); this.stacks.clear();
-    for (const k of [...this.stills.keys()]) this.dropStill(k);
+    for (const s of this.stills.values()) { s.now.dispose(); s.now = new Target(gl, w, h, {}); } this.lift = 0; // photos outlive a change of shape; the person is not known yet
     this.scene?.dispose(); this.scene = new PingPong(gl, w, h); this.tmp?.dispose(); this.tmp = new Target(gl, w, h, { mips: true });
     this.res?.dispose(); this.handMask?.dispose?.(); this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
     this.handMask = this.makeHandMask ? this.makeHandMask(gl, w, h) : null;
@@ -73,8 +73,8 @@ export class Engine {
   dropStill(key) { const s = this.stills.get(key); if (!s) return; s.now.dispose(); s.pic.dispose(); this.stills.delete(key); }
   /** The first time: keep the picture and where it was. After that: the kept picture, moved with the pane. */
   photo(p, c, u, dt) {
-    let s = this.stills.get(p.key); if (!s) { s = { now: new Target(this.gl, this.w, this.h, {}), pic: new Target(this.gl, this.w, this.h, {}), back: inverse3(p.shape.inv), flash: 1 }; this.stills.set(p.key, s); this.blit(this.runStack(p.key, p.look, c), s.pic); }
-    if (!this.pPhoto.use()) return s.pic.tex; s.flash = Math.max(0, s.flash - dt * 4); s.now.bind(); this.pPhoto.set({ ...u, src: s.pic, back: s.back, flash: s.flash * s.flash }).draw(); return s.now;
+    let s = this.stills.get(p.key); if (!s) { s = { now: new Target(this.gl, this.w, this.h, {}), pic: new Target(this.gl, this.w, this.h, {}), back: inverse3(p.shape.inv), flash: 1, wide: this.aspect }; this.stills.set(p.key, s); this.blit(this.runStack(p.key, p.look, c), s.pic); }
+    if (!this.pPhoto.use()) return s.pic.tex; s.flash = Math.max(0, s.flash - dt * 4); s.now.bind(); this.pPhoto.set({ ...u, src: s.pic, back: s.back, wide: s.wide, flash: s.flash * s.flash }).draw(); return s.now;
   }
   drop(key) { this.dropStill(key); this.spills.get(key)?.dispose(); this.spills.delete(key); (this.stacks.get(key) || []).forEach((e) => e.layer.dispose()); this.stacks.delete(key); }
   needsOf(look, set) { for (const l of look?.layers || []) if (l.on !== false) for (const n of this.def(l.id)?.needs || []) set.add(n); return set; }

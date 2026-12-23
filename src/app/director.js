@@ -84,10 +84,10 @@ export async function createDirector(canvas, store, hooks = {}) {
   };
   /** Pulls a hanging pane in two, across the direction of the pull (dx, dy). Gives back [the piece on the far side of the pull, the other one]. */
   d.tear = (p, [dx, dy]) => {
-    if (pins.length >= 6 || p.leaving || !p.shape.quad) return null; pins.splice(pins.indexOf(p), 1); const c = Math.cos(p.angle), s = Math.sin(p.angle), wide = Math.abs(dx * c + dy * s) >= Math.abs(dy * c - dx * s), [a, b, e, f] = p.shape.quad, mid = (x, y) => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2];
+    if (pins.length >= 6 || p.photo || p.leaving || !p.shape.quad) return null; pins.splice(pins.indexOf(p), 1); const c = Math.cos(p.angle), s = Math.sin(p.angle), wide = Math.abs(dx * c + dy * s) >= Math.abs(dy * c - dx * s), [a, b, e, f] = p.shape.quad, mid = (x, y) => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2];
     const parts = wide ? [[a, mid(a, b), mid(f, e), f], [mid(a, b), b, e, mid(f, e)]] : [[a, b, mid(b, e), mid(a, f)], [mid(a, f), mid(b, e), e, f]];
     const [m, n] = parts.map((q) => { const x = d.pin(q); if (x) { x.look = p.look; x.shape.up = [...p.shape.up]; } return x; }); const st = engine.stacks.get(p.key); if (st) { engine.stacks.set(m.key, st); engine.stacks.delete(p.key); }
-    engine.drop(p.key + ':old'); emit('pins', pins); const along = (x) => x.center[0] * dx * engine.aspect + x.center[1] * dy; return along(m) > along(n) ? [m, n] : [n, m];
+    engine.drop(p.key); engine.drop(p.key + ':old'); emit('pins', pins); const along = (x) => x.center[0] * dx * engine.aspect + x.center[1] * dy; return along(m) > along(n) ? [m, n] : [n, m];
   };
   d.unpin = (p) => { p.leaving = true; };
   d.clearPins = () => pins.forEach((p) => (p.leaving = true));
