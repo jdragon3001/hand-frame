@@ -11,7 +11,7 @@ float dim_(vec2 q,vec2 a,vec2 b){ vec2 d=b-a; float L=length(d); d/=max(L,1.); v
   params: { grid: { label: 'Grid', min: 0, max: 1, value: 0.5 }, detail: { label: 'Detail', min: 0, max: 1, value: 0.5, twist: true, music: 0.35 } },
   passes: [...soft(2.2), ...FACE.passes,
     ...[['shapeH', 'vec2(texture(person,uv+vec2(float(i)*1.7*px.x,0.)).r,texture(hand,uv+vec2(float(i)*1.7*px.x,0.)).r)'], ['shape', 'texture(pass_shapeH,uv+vec2(0.,float(i)*1.7*px.y)).rg']].map(([name, s]) => ({ name, scale: 0.5, format: 'rgba16f', frag: `vec4 effect(vec2 uv){ vec2 s=vec2(0.); float w=0.; for(int i=-6;i<=6;i++){ float k=exp(-float(i*i)/14.); s+=k*${s}; w+=k; } return vec4(s/w,0.,1.); }` })),
-    { frag: `vec4 effect(vec2 uv){ float pd=quadSDF(uv); if(pd>4.) return vec4(0.,0.,0.,1.); vec2 q=uv/px; float l=lift(luma(texture(pass_soft,uv).rgb)); vec3 c=mix(vec3(.015,.10,.30),vec3(.035,.20,.48),.35+.5*fbm(q*.004)+.12*vnoise(q*.8));
+    { frag: `vec4 effect(vec2 uv){ float pd=quadSDF(uv); if(pd>4.) return vec4(0.,0.,0.,1.); vec2 q=uv/px; float l=lift(luma(texture(pass_soft,uv).rgb)); vec3 c=mix(vec3(.015,.10,.30),vec3(.035,.20,.48),.35+.32*vnoise(q*.004)+.17*vnoise(q*.011+7.)+.12*vnoise(q*.8));
       float g=0.; vec2 a=abs(fract(q/20.+.5)-.5)*20., b=abs(fract(q/100.+.5)-.5)*100.; g+=smoothstep(1.,.2,min(a.x,a.y))*.08+smoothstep(1.4,.3,min(b.x,b.y))*.20; c+=g*u_grid*1.5*vec3(.6,.8,1.);
       vec2 w=(vec2(vnoise(q*.02+floor(time*3.)),vnoise(q*.02+50.))-.5)*px*3.; vec3 sh=texture(pass_shape,uv).rgb; float body=smoothstep(.45,.6,max(sh.r,sh.g));
       // features: thin inside the person, faint in the room
