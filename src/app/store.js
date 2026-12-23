@@ -4,7 +4,7 @@ export const START = {
   look: null,                       // {id, name, layers:[{uid, id, params, mix, on}]}
   saved: [],                        // looks he saved
   favourites: [],
-  outside: { layers: [], grade: { dim: 0.5, blur: 0, mono: 0.4, tint: 0.6, color: '#ff6f86', vignette: 0.6, drift: 0.5 } },
+  outside: { layers: [], grade: { dim: 0.5, blur: 0, mono: 0.4, tint: 0.6, color: '#ff6f86', vignette: 0.6, drift: 0.5, lift: 0.7 } },
   before: null,                     // the room as it was, while a look with its own room is on
   inverted: false,
   edge: { width: 0, glow: 0, color: '#ffffff' },

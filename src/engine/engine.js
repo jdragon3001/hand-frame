@@ -9,14 +9,16 @@ const IO = '\nin vec2 v_uv; out vec4 fragColor;\n';
 const BLIT_FS = `#version 300 es
 precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void main(){ o=vec4(texture(src,v_uv).rgb,1.); }`;
 // the room outside: dim, soft, less colour, a coloured light, a gentle vignette
-const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette; uniform vec3 gColor;` + IO + `void main(){
+const clampStep = (v, to, by) => v + Math.max(-by, Math.min(by, to - v));
+const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift; uniform vec3 gColor;` + IO + `void main(){
   vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; c=mix(c,vec3(luma(c)),gMono);
   vec3 l=toLin(c); float y=luma(l), deep=smoothstep(.1,.45,gDim); vec2 q=(v_uv-.5)*vec2(min(aspect,1.4),1.);
   // one coloured lamp from the upper left, its cooler echo from the right: light that falls off, not a filter
-  vec2 a=(v_uv-vec2(.16,.7))*vec2(aspect,1.), b=(v_uv-vec2(.96,.42))*vec2(aspect,1.); vec3 cool=vec3(gColor.b*.75,gColor.g*.6,gColor.r); float la=.30+1.25*exp(-dot(a,a)*1.5), lb=.5*exp(-dot(b,b)*2.4);
+  vec2 a=(v_uv-vec2(.16,.7))*vec2(aspect,1.), b=(v_uv-vec2(.96,.42))*vec2(aspect,1.); vec3 cool=vec3(gColor.b*.75,gColor.g*.6,gColor.r); float la=.17+1.35*exp(-dot(a,a)*1.5), lb=.5*exp(-dot(b,b)*2.4);
   l=mix(l,(l*1.7+y*.12)*(gColor*la+cool*lb),gTint); l*=1.-gVignette*smoothstep(.25,.95,length(q));
   float avg=luma(toLin(textureLod(src,vec2(.5),12.).rgb)), keep=pow(1.-gDim,1.6); // a bright room goes down further, so the pane is always the brightest thing
-  l*=keep*mix(1.,min(1.,.042/max(avg*keep,1e-3)),deep); l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); // true blacks, and white walls that do not compete
+  l*=keep*mix(1.,min(1.,.024/max(avg*keep,1e-3)),deep);
+  l*=mix(1.,mix(.3,1.75,texture(person,v_uv).r),gLift*deep); l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); // true blacks, and white walls that do not compete
   fragColor=vec4(toSrgb(l),1.); }`;
 // the pane is a lamp: its mean colour, taken all over it and smoothed over a fifth of a second, falls on what is near
 const SPILL_FS = PRELUDE + `uniform sampler2D prev; uniform float seen;` + IO + `void main(){ vec3 s=vec3(0.); for(int y=0;y<6;y++)for(int x=0;x<8;x++){ vec2 k=(vec2(x,y)+.5)/vec2(8.,6.); s+=toLin(texture(src,mix(mix(quad[3],quad[2],k.x),mix(quad[0],quad[1],k.x),k.y)).rgb); } fragColor=vec4(mix(s/48.,texelFetch(prev,ivec2(0),0).rgb,seen),1.); }`;
@@ -96,7 +98,7 @@ export class Engine {
     };
     const needs = new Set(['hand']);
     for (const p of f.panes) { this.needsOf(p.look, needs); if (p.prevLook) this.needsOf(p.prevLook, needs); }
-    this.needsOf(f.outside.look, needs); f.extraNeeds?.forEach((n) => needs.add(n)); this.needs = needs;
+    this.needsOf(f.outside.look, needs); if ((f.outside.grade?.lift ?? 0) > .01) needs.add('person'); f.extraNeeds?.forEach((n) => needs.add(n)); this.needs = needs;
     if (f.camera) r.setCamera(f.camera.src, f.camera.w, f.camera.h, f.camera.mirror !== false, f.camera.gain || 1);
     if (this.handMask && (f.camera || f.moved) && (f.handOn[0] || f.handOn[1])) r.hand = this.handMask.render({ cam: r.cam.tex, lm: f.lm, handOn: f.handOn, aspect: this.aspect, w: this.w, h: this.h }) || r.black;
     else if (!(f.handOn[0] || f.handOn[1])) r.hand = r.black;
@@ -108,7 +110,7 @@ export class Engine {
     const out = this.runStack('outside', f.outside.look, ctx);
     const g = f.outside.grade || {}; this.blit(out, this.tmp); if ((g.blur || 0) > 0.5 || (g.dim ?? 0) > 0.1) this.tmp.mipmap();
     this.scene.write.bind();
-    if (this.pGrade.use()) this.pGrade.set({ ...uni, src: this.tmp, gDim: g.dim ?? 0, gBlur: g.blur ?? 0, gMono: g.mono ?? 0, gTint: g.tint ?? 0, gVignette: g.vignette ?? 0, gColor: g.color || [1, 1, 1] }).draw();
+    if (this.pGrade.use()) this.pGrade.set({ ...uni, src: this.tmp, gDim: g.dim ?? 0, gBlur: g.blur ?? 0, gMono: g.mono ?? 0, gTint: g.tint ?? 0, gVignette: g.vignette ?? 0, gLift: this.lift = clampStep(this.lift ?? 0, r.person ? g.lift ?? 0 : 0, f.dt * 2), gColor: g.color || [1, 1, 1] }).draw();
     this.scene.swap();
     for (const p of f.panes) {
       if (p.presence <= 0.002) continue;
