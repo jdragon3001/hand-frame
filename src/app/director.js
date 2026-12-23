@@ -108,7 +108,7 @@ export async function createDirector(canvas, store, hooks = {}) {
     else if (filter && shown && now / 1000 - shown.t > 0.25) { place(now / 1000); moved = true; } // camera stalled: let the hands fade
     // presence: both hands there, and not just thrown
     const both = Math.min(handOn[0], handOn[1]); if (live.hold && (both < 0.05 || live.shape.open < 0.12 || now > live.holdUntil)) live.hold = false;
-    const want = both > 0.02 && !live.hold ? 1 : 0; live.fade = clamp((live.fade || 0) + (want ? dt / 0.12 : -dt / 0.2), 0, 1); live.presence = live.hold ? 0 : ease(live.fade) * Math.min(1, both * 1.6);
+    const want = both > 0.02 && !live.hold ? 1 : 0; live.fade = clamp((live.fade || 0) + (want ? dt / 0.12 : -dt / 0.2), 0, 1); const lit = ease(live.fade) * Math.min(1, both * 1.6); live.presence = live.hold ? 0 : live.presence + clamp(lit - live.presence, -0.34, 0.34); // never on or off in one picture, even when pictures come late
     for (const p of [live, ...pins]) if (p.t < 1) { p.t = Math.min(1, p.t + dt / S.transitionTime); if (p.t >= 1) p.prevLook = null; }
     if (S.gestures && filter) d.gestures.update(now / 1000, d); else live.twist = null;
     movePins(dt); const heard = d.audio.frame(now); if (d.audio.on) d.audio.upload(engine.gl); hooks.beforeDraw?.(now, dt, d);

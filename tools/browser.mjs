@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core'; import { createServer } from 'vite'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export async function withPage(url, fn, { cam = null, port = 0, w = 1280, h = 720, args = [], headless = true, quiet = false } = {}) {
-  const server = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'error', server: { port: port || 5130 + Math.floor(Math.random() * 800), strictPort: false, hmr: false, watch: null }, optimizeDeps: { force: false }, cacheDir: path.join(root, 'node_modules/.vite') });
+  const server = await createServer({ root, configFile: path.join(root, 'vite.config.js'), logLevel: 'error', server: { port: port || 5121 + Math.floor(Math.random() * 8), strictPort: false, hmr: false, watch: null }, optimizeDeps: { force: false }, cacheDir: path.join(root, 'node_modules/.vite') });
   await server.listen(); const base = `http://127.0.0.1:${server.config.server.port && server.httpServer.address().port}`;
   const b = await chromium.launch({ channel: 'chrome', headless, args: ['--use-angle=metal', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(cam ? ['--use-file-for-fake-video-capture=' + path.resolve(cam)] : []), ...args] });
   try {

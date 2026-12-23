@@ -15,7 +15,8 @@ const COMBOS = {
   'old-future': { name: 'Old future', layers: [['threads'], ['aurora']] },
 };
 export const combos = () => Object.entries(COMBOS).filter(([, c]) => c.layers.every(([id]) => effects.has(id))).map(([id, c]) => ({ id, name: c.name, layers: c.layers.map(([i, p, e]) => layer(i, p, e)) }));
-export const effectIds = () => [...effects.values()].filter((e) => !e.media).map((e) => e.id);
+const ORDER = ['colour', 'drawn', 'broken', 'optical', 'time', 'body', 'worlds'];
+export const effectIds = () => [...effects.values()].filter((e) => !e.media).sort((a, b) => ORDER.indexOf(a.family) - ORDER.indexOf(b.family)).map((e) => e.id);
 export function clean(look) { // drops layers whose effect no longer exists
   if (!look?.layers) return null; const layers = look.layers.filter((l) => effects.has(l.id)).map((l) => ({ ...layer(l.id, l.params), ...l, params: { ...defaults(effects.get(l.id)), ...l.params } })); return layers.length ? { ...look, layers } : null;
 }

@@ -21,7 +21,7 @@ ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(u
   vec3 c=bg; float show=presence;
   if(a>0.){ vec4 k=t>=1.?vec4(B(v_uv),1.):transition(v_uv,paneUV(v_uv),t); c=mix(c,k.rgb,a*show*k.a); }
   float line=exp(-abs(d)*abs(d)/(edge*edge+.01))*step(.01,edge), glow=exp(-max(abs(d),0.)/18.)*edgeGlow; c+=edgeColor*(line+glow)*show;
-  float h=texture(hand,v_uv).r*front; vec3 hc=mix(bg,texture(cam,v_uv).rgb,handLight); c=mix(c,hc,h*show);
+  float h=texture(hand,v_uv).r*front; vec3 hc=mix(bg,texture(cam,v_uv).rgb,handLight*exp(-max(d,0.)/190.)); c=mix(c,hc,h*show); // the pane lights the fingers, and fades up the arm
   fragColor=vec4(c,1.); }`;
 
 export class Engine {

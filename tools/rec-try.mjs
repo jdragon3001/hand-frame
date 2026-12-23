@@ -1,0 +1,5 @@
+// Records a few seconds in the real app and prints how long the finish takes. S=3 node tools/rec-try.mjs
+import { withPage } from './browser.mjs'; const S = +(process.env.S || 3);
+await withPage('/?clip=/footage/real/default.mp4&fresh', async (p) => { await p.waitForFunction(() => window.hf?.ready, null, { timeout: 60000 }); await p.waitForTimeout(1500); await p.keyboard.press('r'); await p.waitForTimeout(S * 1000); const t = Date.now(); await p.keyboard.press('r');
+  for (let i = 0; i < 45; i++) { await p.waitForTimeout(1000); const s = await p.evaluate(() => ({ card: !!document.querySelector('.card video'), toast: document.querySelector('.toast').textContent, fps: +hf.d.stats.fps.toFixed(0) })); if (s.card || i % 5 === 0) console.log(((Date.now() - t) / 1000).toFixed(1), JSON.stringify(s)); if (s.card) break; }
+  await p.waitForTimeout(800); await p.mouse.move(400, 300); await p.screenshot({ path: 'out/walk/record.jpg', type: 'jpeg', quality: 86 }); console.log(await p.evaluate(() => JSON.stringify(hf.d.lastClip)), p.logs.slice(0, 5).join('\n')); }, { w: 1440, h: 900 }); process.exit(0);

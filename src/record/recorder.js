@@ -112,7 +112,7 @@ export function createRecorder({ canvas, width = canvas.width, height = canvas.h
       if (at < next - 0.75) return false;
       const slot = at < next + 0.75 ? next : Math.round(at);
       if (slot >= maxFrames) { stats.limitReached = true; return false; }
-      if (queue.length >= MAX_WAITING) { stats.dropped++; return false; }
+      if (queue.length >= MAX_WAITING) { stats.dropped++; pump(); return false; }
       let shot;
       try { shot = grab(source); } catch (e) { fail(e); return false; }
       if (slot > next) { push(last, next, slot); stats.duplicated += slot - next; } else last?.close();

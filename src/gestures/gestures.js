@@ -3,7 +3,7 @@
 //   twist  the frame rolls like a steering wheel: -1..1 into live.twist
 //   throw  both hands push at the camera: the pane flies off and stays
 //   grab   pinch on a hanging pane: move; second hand: size and turn; throw out of the picture or crush: gone
-const SHUT = 0.26, OPEN = 0.46;
+const SHUT = 0.26, OPEN = 0.46, CALM = 0.45; // gap and travel, in hand sizes
 export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) {
   const H = [0, 1].map(() => ({ gap: 1, size: 0, tip: [0, 0], shut: false, shutAt: -9, openAt: -9, lastOpen: -9, seen: -9, hist: [], grab: null, tapOk: false })); let twist = 0, coolThrow = -9, coolTap = -9, steady = 0, two = null, sureT = -9;
   const dist = (lm, h, a, b, A) => Math.hypot((lm[(h * 21 + a) * 3] - lm[(h * 21 + b) * 3]) * A, lm[(h * 21 + a) * 3 + 1] - lm[(h * 21 + b) * 3 + 1]);
@@ -34,7 +34,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
       }
       // ---- hanging panes
       for (const [h, s] of H.entries()) if (s.grab) { const g = s.grab, p = g.pin; if (p.leaving || !pins.includes(p)) { s.grab = null; continue; }
-        const o = H[1 - h]; if (o.grab?.pin === p) { if (h === 0) { const v = [(o.tip[0] - s.tip[0]) * A, o.tip[1] - s.tip[1]], L = Math.hypot(...v), a = Math.atan2(v[1], v[0]), m = [(o.tip[0] + s.tip[0]) / 2, (o.tip[1] + s.tip[1]) / 2]; if (!two || two.p !== p) two = { p, L, a, m, s: p.goal.scale, g: p.goal.angle, c: [...p.goal.center] }; let da = a - two.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.goal.scale = Math.max(0.12, Math.min(4, (two.s * L) / Math.max(two.L, 0.03))); p.goal.angle = two.g + da; p.goal.center = [two.c[0] + m[0] - two.m[0], two.c[1] + m[1] - two.m[1]]; } }
+        const o = H[1 - h]; if (o.grab?.pin === p) { if (h === 0) { const v = [(o.tip[0] - s.tip[0]) * A, o.tip[1] - s.tip[1]], L = Math.hypot(...v), a = Math.atan2(v[1], v[0]), m = [(o.tip[0] + s.tip[0]) / 2, (o.tip[1] + s.tip[1]) / 2]; if (!two || two.p !== p || t - two.t0 < 0.13) two = { p, t0: two?.p === p ? two.t0 : t, L, a, m, s: p.goal.scale, g: p.goal.angle, c: [...p.goal.center] }; let da = a - two.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.goal.scale = Math.max(0.12, Math.min(4, (two.s * L) / Math.max(two.L, 0.03))); p.goal.angle = two.g + da; p.goal.center = [two.c[0] + m[0] - two.m[0], two.c[1] + m[1] - two.m[1]]; } }
         else { if (two?.p === p) { two = null; g.tip = [...s.tip]; g.c = [...p.goal.center]; } p.goal.center = [g.c[0] + s.tip[0] - g.tip[0], g.c[1] + s.tip[1] - g.tip[1]]; }
         p.held = true; live.hold = true; live.holdUntil = t * 1000 + 250; }
     },
@@ -47,7 +47,9 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
   function onShut(h, t, d, A) {
     if (tryGrab(h, t, d, A)) return; const s = H[h], o = H[1 - h], other = d.handOn[1 - h] > 0.6;
     const pre = s.hist.filter((x) => t - x.t < 0.45), fast = pre.some((x) => x.gap > 0.62 && t - x.t < 0.3); const oh = o.hist.filter((x) => t - x.t < 0.4).map((x) => x.gap);
-    s.tapOk = other && fast && steady > 0.45 && d.live.presence > 0.6 && oh.length > 3 && Math.min(...oh) > 0.5; s.from = s.hist.at(-1).palm;
+    // a tap is made while holding the frame: neither hand is travelling, as it would be in talk or sign
+    const calm = [s, o].every((q) => { const a = q.hist.find((x) => t - x.t < 0.42), b = q.hist.at(-1); return a && Math.hypot((b.palm[0] - a.palm[0]) * A, b.palm[1] - a.palm[1]) < CALM * q.size; });
+    s.tapOk = calm && other && fast && steady > 0.45 && d.live.presence > 0.6 && oh.length > 3 && Math.min(...oh) > 0.5; s.from = s.hist.at(-1).palm;
   }
   function onOpen(h, t, d, A) {
     const s = H[h], o = H[1 - h]; if (s.grab) return release(s, t); const held = t - s.shutAt, moved = Math.hypot((s.hist.at(-1).palm[0] - s.from?.[0]) * A, s.hist.at(-1).palm[1] - s.from?.[1]) / s.size;
