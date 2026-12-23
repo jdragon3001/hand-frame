@@ -1,0 +1,6 @@
+import { TONE } from '../lib.js';
+export default { id: 'badsignal', name: 'Bad signal', blurb: 'Rabbit ears, a storm and an old tube TV', common: TONE,
+  params: { snow: { label: 'Snow', min: 0, max: 1, value: 0.4, twist: true, music: 0.35 } },
+  frag: `vec4 effect(vec2 uv){ vec2 p=paneUV(uv); vec2 q=uv/px; float s=u_snow; float roll=smoothstep(.62,.8,vnoise(vec2(time*.35,1.)))*s; float y=uv.y+roll*fract(time*.5); float ty=fract(y); float jam=1.-smoothstep(0.,.05,abs(fract(y-time*.13)-.5)-.04); vec2 u=vec2(uv.x,mix(uv.y,ty,step(.001,roll)));
+    float bend=sin(uv.y*9.+time*2.3)*.5+sin(uv.y*31.-time*5.)*.25; u.x+=px.x*(bend*9.*s+jam*70.*s*(vnoise(vec2(q.y*.06,time*9.))-.35)); float l=0.; l=lift(lum(u))*.74+lift(lum(u-vec2(26.*px.x,0.)))*.22+lift(lum(u-vec2(58.*px.x,0.)))*.12; float n=hash21(floor(q/vec2(3.4,2.))+floor(time*30.)*vec2(17.,31.)); float amt=.13+s*.42+jam*.3*s; l=mix(l,n,amt*(.55+.45*vnoise(vec2(time*3.,uv.y*4.)))); l=smoothstep(.02,.98,l);
+    float sc=.62+.38*sin(q.y*PI/2.); sc=mix(sc,1.,l*.45); vec3 c=vec3(.74,.88,1.)*l*sc*1.35; vec2 v=p-.5; float vg=sat(1.-dot(v,v)*1.5); c*=mix(.35,1.05,vg); vec2 e=abs(v)*2.; float cr=pow(pow(e.x,7.)+pow(e.y,7.),1./7.); c*=smoothstep(1.,.955,cr); c+=vec3(.5,.7,1.)*.05*pow(sat(1.-length(v-vec2(-.25,.28))*2.4),2.); return vec4(sat(c),1.); }` };

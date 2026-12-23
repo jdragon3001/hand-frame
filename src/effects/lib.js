@@ -13,3 +13,5 @@ export const tensor = (r = 8) => [
 // Lifts a dim webcam picture to a useful tone. Use on luma (0..1) or colour.
 export const TONE = `float lift(float l){l=max(l,0.);return sat(1.-exp(-l*2.6))*1.08;} vec3 lift(vec3 c){float l=luma(c);return sat(c*(lift(l)/max(l,1e-3)));}
 vec3 ramp4(float t,vec3 a,vec3 b,vec3 c,vec3 d){t=sat(t)*3.;return t<1.?mix(a,b,t):t<2.?mix(b,c,t-1.):mix(c,d,t-2.);}`;
+// Camera as it was "ago" seconds back, blended between stored frames
+export const PAST = `vec3 past(vec2 u,float ago){ float b=max((ago-histAge)*30.,0.); float f=fract(b); return mix(histAt(u,ago-f/30.).rgb,histAt(u,ago+(1.-f)/30.).rgb,f); }`;

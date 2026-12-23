@@ -1,0 +1,8 @@
+import { TONE } from '../lib.js';
+export default { id: 'vhs', name: 'VHS', blurb: 'A worn tape from 1989', common: TONE,
+  params: { wear: { label: 'Wear', min: 0, max: 1, value: 0.45, twist: true, music: 0.5 } },
+  frag: `vec3 yiq(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));} vec3 rgb(vec3 y){return vec3(y.x+.956*y.y+.621*y.z,y.x-.272*y.y-.647*y.z,y.x-1.106*y.y+1.703*y.z);}
+  vec4 effect(vec2 uv){ float ln=floor(uv.y/px.y/3.); float tk=floor(time*24.); float w=u_wear; vec2 u=uv; u.x+=px.x*((vnoise(vec2(ln*.05,time*2.))-.5)*7.+(hash21(vec2(ln,tk))-.5)*2.4)*(.4+w*1.6);
+    float band=fract(uv.y*.9+time*.11); float tr=smoothstep(.0,.02,band)*smoothstep(.10,.03,band); u.x+=tr*px.x*(vnoise(vec2(ln*.35,tk))-.3)*90.*w; float hs=smoothstep(.035,.0,paneUV(uv).y); u.x+=hs*px.x*(60.+90.*hash21(vec2(ln,tk)))*(.3+w);
+    float Y=0.,W=0.; vec2 C=vec2(0); float CW=0.; for(int i=-3;i<=3;i++){ float k=exp(-float(i*i)/4.); Y+=k*yiq(lift(texture(src,u+vec2(px.x*float(i)*1.5,0.)).rgb)).x; W+=k; } Y/=W; for(int i=0;i<10;i++){ float k=1.-float(i)/11.; C+=k*yiq(lift(texture(src,u-vec2(px.x*(float(i)*4.2-7.),px.y*2.)).rgb)).yz; CW+=k; } C/=CW;
+    float e=Y-yiq(lift(texture(src,u-vec2(px.x*8.,0.)).rgb)).x; Y+=e*.38; C=rot((vnoise(vec2(ln*.02,time*.7))-.5)*.5*w)*C*1.55; vec3 c=rgb(vec3(Y*.9+.055,C)); float n=hash21(vec2(floor(uv.x/px.x/2.5),ln)+tk*1.7)-.5; c+=n*(.07+.12*w); float dr=step(.9975-.006*w,hash21(vec2(ln,tk*1.3)))*smoothstep(.35,.7,vnoise(vec2(uv.x*14.,ln+tk))); c+=dr*.7; c+=tr*step(.55,hash21(vec2(floor(uv.x/px.x/9.),ln+tk)))*.5*w; c+=hs*n*.9; c*=.9+.1*sin(uv.y/px.y*PI/1.5); c=mix(c,vec3(luma(c))*vec3(1.05,.95,1.12),.12); return vec4(sat(c),1.); }` };

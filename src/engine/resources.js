@@ -6,11 +6,13 @@ const IO = '\nin vec2 v_uv; out vec4 fragColor;\n';
 const CAM_FS = PRELUDE + `uniform vec4 crop; uniform float gain;` + IO + `void main(){ vec2 p=crop.xy+v_uv*crop.zw; fragColor=vec4(texture(src,vec2(p.x,1.-p.y)).rgb*gain,1.); }`;
 const COPY_FS = PRELUDE + IO + `void main(){ fragColor=vec4(texture(src,v_uv).rgb,1.); }`;
 // raw masks arrive small, in camera space; smooth in time, then snap to picture edges (joint bilateral upsample)
-const MASK_FS = PRELUDE + `uniform vec4 crop; uniform sampler2D prev; uniform float keep;` + IO + `void main(){
+const MASK_FS = PRELUDE + `uniform vec4 crop; uniform sampler2D prev; uniform float keep; uniform int arms;
+float seg(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 e=b-a;float t=sat(dot(p-a,e)/max(dot(e,e),1e-9));return length(p-a-e*t)-mix(ra,rb,t);}
+float armAt(vec2 uv){vec2 p=sq(uv);float d=1e9;for(int h=0;h<2;h++){if(handOn[h]<.5)continue;int o=h*21;vec2 w=sq(lm[o].xy);float s=max(distance(w,sq(lm[o+9].xy)),distance(sq(lm[o+5].xy),sq(lm[o+17].xy))*1.35);if(distance(p,w)>s*4.)continue;for(int f=0;f<5;f++){int k=o+f*4+1;d=min(d,seg(p,w,sq(lm[k].xy),s*.16,s*.13));for(int j=0;j<3;j++)d=min(d,seg(p,sq(lm[k+j].xy),sq(lm[k+j+1].xy),s*.10,s*.085));}vec2 dir=normalize(w-sq(lm[o+9].xy));d=min(d,seg(p,w,w+dir*s*2.4,s*.21,s*.34));}return 1.-smoothstep(-6.*px.y,6.*px.y,d);}` + IO + `void main(){
   vec2 p=crop.xy+v_uv*crop.zw; vec2 uv=vec2(p.x,1.-p.y); vec3 c=texture(cam,v_uv).rgb; vec2 t=1./vec2(textureSize(src,0));
   float s=0.,w=0.; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec2 o=vec2(x,y); vec2 q=uv+o*t; vec2 cs=(vec2(q.x,1.-q.y)-crop.xy)/crop.zw;
     vec3 d=texture(cam,cs).rgb-c; float k=exp(-dot(o,o)*.22-dot(d,d)*60.); s+=k*texture(src,q).r; w+=k; }
-  fragColor=vec4(mix(s/max(w,1e-4),texture(prev,v_uv).r,keep),0,0,1); }`;
+  float m=s/max(w,1e-4); if(arms>0) m=max(m,armAt(v_uv)); fragColor=vec4(mix(m,texture(prev,v_uv).r,keep),0,0,1); }`;
 const PLATE_FS = PRELUDE + `uniform sampler2D prev; uniform float rate;` + IO + `void main(){
   vec4 o=texture(prev,v_uv); vec2 e=px*14.; float m=max(texture(person,v_uv).r,max(max(texture(person,v_uv+e).r,texture(person,v_uv-e).r),max(texture(person,v_uv+vec2(e.x,-e.y)).r,texture(person,v_uv+vec2(-e.x,e.y)).r)));
   m=max(m,texture(hand,v_uv).r); vec3 c=texture(cam,v_uv).rgb; float room=1.-smoothstep(.04,.25,m);
@@ -62,7 +64,7 @@ export class Resources {
       const raw = this.raw[kind]; if (!raw) return;
       const pp = (this['_' + kind] ||= new PingPong(gl, this.w * scale, this.h * scale, { format: 'rgba16f' }));
       if (!this.pMask.use()) return;
-      pp.write.bind(); this.pMask.set({ ...uniforms, cam: this.cam, src: raw.tex, prev: pp.read, crop: this.crop, keep: raw.seen ? keep : 0, res: [pp.write.w, pp.write.h] }).draw(); raw.seen = true; pp.swap();
+      pp.write.bind(); this.pMask.set({ ...uniforms, cam: this.cam, src: raw.tex, prev: pp.read, crop: this.crop, arms: kind === 'person' ? 1 : 0, keep: raw.seen ? keep : 0, res: [pp.write.w, pp.write.h] }).draw(); raw.seen = true; pp.swap();
       this[kind] = pp.read;
     };
     if (camIsNew) {

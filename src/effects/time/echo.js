@@ -1,0 +1,4 @@
+import { PAST, TONE } from '../lib.js';
+export default { id: 'echo', name: 'Echo', blurb: 'Seven of you, one colour each', needs: ['history'], common: TONE + PAST,
+  params: { gap: { label: 'Gap', min: 0.04, max: 0.45, value: 0.16, twist: true, music: 0.2 } },
+  frag: `vec4 effect(vec2 uv){ vec3 now=past(uv,0.); float ln=luma(now); vec3 c=lift(texture(src,uv).rgb)*vec3(.13,.12,.22); float w=0.; vec3 add=vec3(0); vec2 e=px*2.5; for(int i=1;i<=7;i++){ float a=float(i)*u_gap; vec2 u=uv+vec2(0.,-float(i)*px.y*2.); vec3 h=past(u,a); float m=length(h-now); m=smoothstep(.06,.24,m); float l=lift(luma(h)); float gx=luma(histAt(u+vec2(e.x,0.),a).rgb)-luma(histAt(u-vec2(e.x,0.),a).rgb), gy=luma(histAt(u+vec2(0.,e.y),a).rgb)-luma(histAt(u-vec2(0.,e.y),a).rgb); float ed=smoothstep(.05,.22,length(vec2(gx,gy))); vec3 k=hsv(.52+float(i)*.075,.78,1.); float fd=1.-float(i)/8.5; add=1.-(1.-add)*(1.-k*fd*m*(l*.55+ed*.8)); } c=1.-(1.-c)*(1.-add); return vec4(sat(c*1.15),1.); }` };

@@ -1,0 +1,4 @@
+import { PAST, TONE } from '../lib.js';
+export default { id: 'twoseconds', name: 'Two seconds ago', blurb: 'A window into the you before this one', needs: ['history'], common: TONE + PAST,
+  params: { ago: { label: 'Seconds', min: 0.2, max: 3, value: 2, twist: true } },
+  frag: `vec4 effect(vec2 uv){ vec3 c=lift(past(uv,u_ago)); float l=luma(c); vec3 k=mix(vec3(.02,.06,.10),vec3(.86,.97,1.),smoothstep(0.,.95,l)); c=mix(c,k,.88); float d=-quadSDF(uv); c*=.72+.28*smoothstep(0.,60.,d); vec2 p=paneUV(uv); float bar=smoothstep(1.6,.6,abs(p.y-.05)/max(fwidth(p.y),1e-5)-1.)*step(.05,p.x)*step(p.x,.95); float t=(p.x-.05)/.9; c=mix(c,vec3(1.),bar*(t<1.-u_ago/3.?.9:.25)); float dot_=smoothstep(7.,5.,length((p-vec2(.95-u_ago*.3,.05))*vec2(paneAspect,1.)/max(fwidth(p.y),1e-5)*vec2(1.))); c=mix(c,vec3(1.,.35,.2),dot_); return vec4(c,1.); }` };

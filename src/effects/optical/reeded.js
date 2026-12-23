@@ -1,0 +1,4 @@
+import { TONE } from '../lib.js';
+export default { id: 'reeded', name: 'Reeded glass', blurb: 'A ribbed bathroom window', mips: true, common: TONE,
+  params: { ribs: { label: 'Rib width', min: 18, max: 110, value: 46, twist: true }, bend: { label: 'Bend', min: 0, max: 1, value: 0.6, music: 0.3 } },
+  frag: `vec4 effect(vec2 uv){ vec2 u=vec2(cos(paneAngle),sin(paneAngle)); vec2 p=(sq(uv)-sq(paneCenter))*1080.; float x=dot(p,u); float w=u_ribs; float f=fract(x/w+.5)-.5; float n=f*2.; float o=-n*w*(.9+3.2*u_bend); vec2 s=uv+u*o*px+vec2(0.,(vnoise(vec2(floor(x/w+.5)*7.,p.y*.01+time*.12))-.5)*14.*px.y); vec3 c=vec3(srcBlur(s+u*n*9.*px,5.).r,srcBlur(s,5.).g,srcBlur(s-u*n*9.*px,5.).b); c=lift(c); float curve=sqrt(max(1.-n*n,0.)); c*=.60+.46*curve; c+=pow(sat(1.-abs(n+.42+.1*sin(time*.5))*4.),2.)*.20*(.4+luma(c)); c+=smoothstep(.93,1.,abs(n))*.07; c=mix(c,c*vec3(.93,1.02,1.03)+vec3(.0,.012,.016),.8); return vec4(sat(c),1.); }` };

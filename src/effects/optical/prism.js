@@ -1,0 +1,5 @@
+import { TONE } from '../lib.js';
+export default { id: 'prism', name: 'Prism', blurb: 'White light breaks into its colours', common: TONE,
+  params: { spread: { label: 'Spread', min: 0, max: 1, value: 0.45, twist: true, music: 0.5 } },
+  frag: `vec3 spec(float t){ return sat(vec3(1.5-abs(4.*t-.6)*1.1+max(0.,.35-abs(t-.98)*3.),1.5-abs(4.*t-1.9)*1.05,1.5-abs(4.*t-3.2)*1.1)); }
+  vec4 effect(vec2 uv){ float a=paneAngle+.5+sin(time*.3)*.35; vec2 d=vec2(cos(a),sin(a)); vec3 s=vec3(0),w=vec3(0); float jit=hash21(uv/px); vec2 p=sq(uv)-sq(paneCenter); float face=dot(p,vec2(-d.y,d.x)); float amp=(26.+190.*u_spread)*(.55+.9*smoothstep(0.,.35,abs(face))); const int N=26; for(int i=0;i<N;i++){ float t=(float(i)+jit)/float(N); vec3 k=spec(t); vec3 c=texture(src,uv+d*(t-.45)*amp*px).rgb; float l=luma(c); s+=k*c*(.4+l*2.6); w+=k; } vec3 c=s/w; c=lift(c*1.05); vec3 o=toOklab(c); o.yz*=1.9; o.x=mix(o.x,smoothstep(.10,.92,o.x),.5); c=fromOklab(o); float b=fract(dot(p,d)*1.1-time*.05); vec3 beam=spec(fract(b*1.))*smoothstep(0.,.12,b)*smoothstep(1.,.88,b)*smoothstep(.09,.0,abs(face+.05*sin(time*.4))-.02); c=1.-(1.-c)*(1.-beam*.42); return vec4(sat(c),1.); }` };

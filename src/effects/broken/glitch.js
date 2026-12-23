@@ -1,0 +1,6 @@
+import { TONE } from '../lib.js';
+export default { id: 'glitch', name: 'Glitch', blurb: 'Slices jump, colours tear', common: TONE,
+  params: { force: { label: 'Force', min: 0, max: 1, value: 0.45, twist: true, music: 0.8 } },
+  frag: `vec4 effect(vec2 uv){ vec2 q=uv/px; float tk=floor(time*7.); float burst=.35+.65*smoothstep(.35,.75,vnoise(vec2(time*1.1,3.))); float f=u_force*burst; vec2 o=vec2(0); for(int i=0;i<3;i++){ float s=float(i); float h=mix(22.,150.,hash11(s*7.+tk*.37)); float r=floor(q.y/h+hash11(tk+s)*9.); float on=step(1.-.42*f-.06,hash21(vec2(r,tk+s*11.))); o.x+=on*(hash21(vec2(r+3.,tk+s))-.5)*300.*f; }
+    vec2 bs=vec2(110.,46.); vec2 id=floor(q/bs+hash22(vec2(tk,1.))); float bo=step(1.-.20*f,hash21(id+tk*3.)); o+=bo*(hash22(id+tk)-.5)*vec2(260.,120.)*f; float ca=(4.+34.*f)*(.5+.5*hash11(tk)); vec2 u=uv+o*px; vec3 c=vec3(texture(src,u+vec2(ca,0.)*px).r,texture(src,u).g,texture(src,u-vec2(ca,0.)*px).b); c=lift(c); c=(c-.5)*1.18+.5; vec3 k=toOklab(sat(c)); k.yz*=1.35; c=fromOklab(k);
+    float inv=step(1.-.09*f,hash21(id*1.7+tk*5.)); c=mix(c,vec3(.02,.95,.9)*(1.-luma(c)),inv); float mg=step(1.-.07*f,hash21(id*2.3+tk*9.)); c=mix(c,vec3(1.,.05,.45)*(.2+luma(c)*1.3),mg); float bar=step(1.-.05*f,hash21(vec2(floor(q.y/5.),tk))); c=mix(c,c.gbr*1.3,bar); c*=.93+.07*step(.5,fract(q.y/4.)); return vec4(sat(c),1.); }` };
