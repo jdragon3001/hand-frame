@@ -26,9 +26,9 @@ export async function createDirector(canvas, store, hooks = {}) {
   const d = { engine, thumbs, stats, store, on(n, f) { (listeners.get(n) || listeners.set(n, new Set()).get(n)).add(f); return () => listeners.get(n).delete(f); }, emit };
 
   d.media = createMediaHub(engine, emit); d.audio = createAudio(); d.sfx = createSfx(); d.graph = createGraph(engine);
-  d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
+  d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'tear') d.sfx.play('throw'); if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
 
-  let current = null, source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, alive = true, med = 16;
+  let current = null, source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, opened = 0, alive = true, med = 16;
   const lm = new Float32Array(126), handOn = [0, 0]; const slots = [null, null];
   const live = { key: 'live', shape: new PaneShape(), presence: 0, look: null, prevLook: null, t: 1, transition: '', twist: null, hold: false };
   const pins = []; d.live = live; d.pins = pins; d.slots = slots; d.lm = lm; d.handOn = handOn;
@@ -81,6 +81,13 @@ export async function createDirector(canvas, store, hooks = {}) {
     const p = { key, look: live.look, prevLook: null, t: 1, transition: '', presence: 1, shape: new PaneShape(), twist: null, front: 1, center: c, scale: 1, angle: 0, rel: tips.map((q) => [(q[0] - c[0]) * engine.aspect, q[1] - c[1]]), goal: { center: opts.to || [...c], scale: opts.scale ?? 1, angle: opts.angle || 0 }, born: performance.now() };
     p.shape.up = [...live.shape.up]; const st = engine.stacks.get('live'); if (st && opts.move) { engine.stacks.set(key, st); engine.stacks.delete('live'); } pins.push(p); emit('pins', pins); return p;
   };
+  /** Pulls a hanging pane in two, across the direction of the pull (dx, dy). Gives back [the piece on the far side of the pull, the other one]. */
+  d.tear = (p, [dx, dy]) => {
+    if (pins.length >= 6 || p.leaving) return null; const c = Math.cos(p.angle), s = Math.sin(p.angle), wide = Math.abs(dx * c + dy * s) >= Math.abs(dy * c - dx * s), [a, b, e, f] = p.shape.quad, mid = (x, y) => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2];
+    const parts = wide ? [[a, mid(a, b), mid(f, e), f], [mid(a, b), b, e, mid(f, e)]] : [[a, b, mid(b, e), mid(a, f)], [mid(a, f), mid(b, e), e, f]];
+    const [m, n] = parts.map((q) => { const x = d.pin(q); if (x) { x.look = p.look; x.shape.up = [...p.shape.up]; } return x; }); const st = engine.stacks.get(p.key); if (st) { engine.stacks.set(m.key, st); engine.stacks.delete(p.key); }
+    engine.drop(p.key + ':old'); pins.splice(pins.indexOf(p), 1); if (!n) return null; emit('pins', pins); const along = (x) => x.center[0] * dx * engine.aspect + x.center[1] * dy; return along(m) > along(n) ? [m, n] : [n, m];
+  };
   d.unpin = (p) => { p.leaving = true; };
   d.clearPins = () => pins.forEach((p) => (p.leaving = true));
   function movePins(dt) {
@@ -130,8 +137,8 @@ export async function createDirector(canvas, store, hooks = {}) {
   // ---- starting and stopping
   d.startTracking = async () => { tracker = await createTracker({ onResult: onHands, onError: (e) => emit('problem', { kind: 'tracking', message: 'Hand tracking stopped: ' + (e?.message || e) }) }); filter = new HandFilter({ aspect: 16 / 9, mirror: true }); d.filter = filter; pushToTracker(); return tracker; };
   d.open = async (what) => {
-    const h = { onFrame: (vf, at) => (mine === current ? onFrame(vf, at) : vf.close()), onEnd: () => mine === current && emit('camera', { on: false }) }, mine = {}; let next;
-    next = what?.open ? await what.open(h) : what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); source?.close(); source = next; current = mine;
+    const h = { onFrame: (vf, at) => (mine === current ? onFrame(vf, at) : vf.close()), onEnd: () => mine === current && emit('camera', { on: false }) }, mine = {}; let next; const ticket = ++opened;
+    next = what?.open ? await what.open(h) : what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); if (ticket !== opened) { next.close(); return source; } /* something newer was asked for while this one was opening */ source?.close(); source = next; current = mine;
     if (filter) filter.aspect = source.width / source.height; d.source = source; emit('camera', { on: true, ...source }); return source;
   };
   d.close = () => { alive = false; source?.close(); tracker?.close(); for (const m of Object.values(maps)) m.api?.close?.(); for (const f of [pending, waiting, ready, shown]) f?.vf?.close(); };

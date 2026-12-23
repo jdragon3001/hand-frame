@@ -10,7 +10,7 @@ PORT=5120; URL="http://localhost:$PORT/"
 if ! curl -s -m 2 "http://127.0.0.1:$PORT/" | grep -q "<title>Hand frame"; then
   node_modules/.bin/vite --host 127.0.0.1 --port $PORT --strictPort --logLevel warn & SERVER=$!
   trap 'kill $SERVER 2>/dev/null' EXIT INT TERM HUP
-  for i in {1..60}; do curl -s -m 1 "http://127.0.0.1:$PORT/" >/dev/null && break; kill -0 $SERVER 2>/dev/null || { echo "Port $PORT is taken by another program. Close it and open this again."; read -k1; exit 1; }; sleep 0.2; done
+  for i in {1..60}; do curl -s -m 1 "http://127.0.0.1:$PORT/" | grep -q "<title>Hand frame" && break; kill -0 $SERVER 2>/dev/null || { echo "Port $PORT is taken by another program. Close it and open this again."; read -k1; exit 1; }; sleep 0.2; done
 fi
 if [ -d "/Applications/Google Chrome.app" ]; then open -na "Google Chrome" --args --app="$URL" --start-maximized; else open "$URL"; echo "Hand frame works best in Google Chrome."; fi
 say_ "Hand frame is open. Close this window to stop it."

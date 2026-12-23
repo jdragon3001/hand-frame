@@ -1,18 +1,18 @@
 import { createTempo } from './tempo.js'; import { jumpOf } from './jump.js';
 // Listens to a file, a tab or the microphone and turns it into beat, bass, mid, high, level (0..1) and a spectrum.
 export function createAudio() {
-  let ctx, an, input, gain, out, tap, el, owned, mags, bytes, prev, on = false, kind = null, peak = 1e-3, last = 0, muted = false, vol = 1;
+  let mic, ticket = 0, ctx, an, input, gain, out, tap, el, owned, mags, bytes, prev, on = false, kind = null, peak = 1e-3, last = 0, muted = false, vol = 1;
   const flux = [], env = { beat: 0, bass: 0, mid: 0, high: 0, level: 0 }, top = { bass: 1e-4, mid: 1e-4, high: 1e-4, level: 1e-4 }, spectrum = new Uint8Array(256), subs = new Set(); const pace = createTempo(); let lastBeat = -1, texDirty = false, tex = null;
   const start = () => { if (ctx) return ctx.resume(); ctx = new AudioContext({ latencyHint: 'interactive' }); an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; gain = ctx.createGain(); gain.gain.value = muted ? 0 : vol; out = ctx.createMediaStreamDestination(); mags = new Float32Array(an.frequencyBinCount); prev = new Float32Array(an.frequencyBinCount); return ctx.resume(); };
-  const drop = () => { input?.disconnect(); input = null; if (owned) { el.pause(); URL.revokeObjectURL(el.src); el.remove?.(); } el = null; owned = false; on = false; kind = null; };
+  const drop = () => { ticket++; input?.disconnect(); input = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; if (owned) { el.pause(); URL.revokeObjectURL(el.src); el.remove?.(); } el = null; owned = false; on = false; kind = null; };
   function plug(node, k, hear) { input = node; node.connect(an); node.connect(out); if (hear) { node.connect(gain); gain.connect(ctx.destination); } on = true; kind = k; flux.length = 0; pace.reset(); }
   const fire = (t) => { env.beat = 1; lastBeat = t; for (const f of subs) f(t); };
   const audio = {
     get on() { return on; }, get kind() { return kind; }, get el() { return el; }, get bpm() { return pace.period ? Math.round(60000 / pace.period) : 0; }, get context() { return ctx; },
-    async openFile(f) { await start(); drop(); el = new Audio(); el.src = typeof f === 'string' ? f : URL.createObjectURL(f); el.loop = true; el.crossOrigin = 'anonymous'; owned = true; await new Promise((ok, no) => { el.oncanplay = ok; el.onerror = () => no(new Error('That sound file could not be opened. Try an MP3, M4A or WAV.')); }); plug(ctx.createMediaElementSource(el), 'file', true); await el.play(); },
+    async openFile(f) { await start(); drop(); const mine = ticket; el = new Audio(); el.src = typeof f === 'string' ? f : URL.createObjectURL(f); el.loop = true; el.crossOrigin = 'anonymous'; owned = true; await new Promise((ok, no) => { el.oncanplay = ok; el.onerror = () => (mine === ticket ? no(new Error('That sound file could not be opened. Try an MP3, M4A or WAV.')) : ok()); setTimeout(ok, 15000); }); if (mine !== ticket) return; /* another sound was chosen meanwhile */ plug(ctx.createMediaElementSource(el), 'file', true); await el.play(); },
     async openNode(make, k = 'media') { await start(); drop(); plug(make(ctx), k, true); },
-    async openStream(stream, k = 'tab') { await start(); drop(); plug(ctx.createMediaStreamSource(stream), k, false); },
-    async openMic() { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); await audio.openStream(s, 'mic'); },
+    async openStream(stream, k = 'tab') { await start(); drop(); stream.getAudioTracks()[0]?.addEventListener('ended', () => { if (input?.mediaStream === stream) audio.stop(); }); plug(ctx.createMediaStreamSource(stream), k, false); },
+    async openMic() { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); await audio.openStream(s, 'mic'); mic = s; },
     stop() { drop(); for (const k in env) env[k] = 0; }, toggle() { if (!el) return; el.paused ? el.play() : el.pause(); }, get playing() { return on && (!el || !el.paused); },
     setVolume(v) { vol = v; if (gain) gain.gain.value = muted ? 0 : v; }, setMuted(m) { muted = m; if (gain) gain.gain.value = m ? 0 : vol; }, stream: () => (on ? out.stream : null), onBeat(f) { subs.add(f); return () => subs.delete(f); },
     frame(now) {

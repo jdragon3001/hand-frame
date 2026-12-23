@@ -37,7 +37,7 @@ export class Engine {
     const gl = this.gl; this.w = w; this.h = h; this.canvas.width = w; this.canvas.height = h; this.aspect = w / h;
     for (const s of this.stacks.values()) s.forEach((e) => e.layer?.dispose()); this.stacks.clear();
     this.scene?.dispose(); this.scene = new PingPong(gl, w, h); this.tmp?.dispose(); this.tmp = new Target(gl, w, h, { mips: true });
-    this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
+    this.res?.dispose(); this.handMask?.dispose?.(); this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
     this.handMask = this.makeHandMask ? this.makeHandMask(gl, w, h) : null;
   }
   /** A copy of the picture so far, small, so the graph can show it while drawing on it. */

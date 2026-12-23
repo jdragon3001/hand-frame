@@ -39,6 +39,10 @@ export class Resources {
     this.camRaw = gl.createTexture(); this.raw = {}; this.hist = null; this.head = -1; this.count = 0; this.lastPush = -1; this.now = 0;
     this.hand = this.black; this.camFrames = 0;
   }
+  dispose() { // everything this object made; the same picture may be reachable twice, which is harmless
+    const gl = this.gl, free = (x) => { if (!x || typeof x !== 'object' || x === gl) return; if (x instanceof WebGLTexture) gl.deleteTexture(x); else if (x instanceof WebGLFramebuffer) gl.deleteFramebuffer(x); else if (x.dispose) x.dispose(); else if (Array.isArray(x) || Object.getPrototypeOf(x) === Object.prototype) Object.values(x).forEach(free); };
+    Object.values(this).forEach(free);
+  }
   /** Shows camera pixels in the stage: covers it, mirrored. src: anything texImage2D takes. */
   setCamera(src, sw, sh, mirror = true, gain = 1) {
     const gl = this.gl; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.camRaw);

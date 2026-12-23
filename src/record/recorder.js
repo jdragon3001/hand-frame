@@ -16,7 +16,7 @@ const MAX_ENCODING = 6;
 const MAX_UNWRITTEN = 256e6;      // bytes encoded but not on disk yet
 
 export function createRecorder({ canvas, width = canvas.width, height = canvas.height, fps = 60, audioStream = null,
-  codec = 'h264', bitrate = 40e6, audioBitrate = 256e3, fit = 'cover', sink = 'server', name, maxMinutes = 20, onError }) {
+  codec = 'h264', bitrate = 40e6, audioBitrate = 256e3, fit = 'cover', sink = 'server', name, maxMinutes = 20, onError, onLimit }) {
   if (width % 2 || height % 2) throw new Error(`Video sizes must be even numbers, not ${width}x${height}.`);
   const maxFrames = Math.round(maxMinutes * 60 * fps);
   const stats = { frames: 0, duplicated: 0, dropped: 0, bytes: 0 };
@@ -111,7 +111,7 @@ export function createRecorder({ canvas, width = canvas.width, height = canvas.h
       // 59.94 Hz, or shaky timestamps, from flipping between a skipped and a doubled frame.
       if (at < next - 0.75) return false;
       const slot = at < next + 0.75 ? next : Math.round(at);
-      if (slot >= maxFrames) { stats.limitReached = true; return false; }
+      if (slot >= maxFrames) { if (!stats.limitReached) { stats.limitReached = true; audio?.cap(maxFrames / fps); onLimit?.(maxMinutes); } return false; }
       if (queue.length >= MAX_WAITING) { stats.dropped++; pump(); return false; }
       let shot;
       try { shot = grab(source); } catch (e) { fail(e); return false; }
@@ -259,7 +259,7 @@ async function openAudio(input, bitrate, fail) {
     written += n;
     chain = chain.then(() => source.add(s)).catch(fail).finally(() => s.close());
   };
-  const silence = upTo => { while (written < upTo) add(new Float32Array(2 * Math.min(rate, upTo - written))); };
+  const silence = to => { const upTo = Math.min(to, limit); while (written < upTo) add(new Float32Array(2 * Math.min(rate, upTo - written))); };
   const place = ({ pcm, ts }) => {
     let n = pcm.length / 2, from = 0;
     const at = Math.round((ts + offset - t0) / 1000 * rate);
@@ -307,6 +307,7 @@ async function openAudio(input, bitrate, fail) {
       silence(limit);
       await chain;
     },
+    cap(seconds) { limit = Math.round(seconds * rate); },
     close() { closed = true; reader.cancel().catch(() => {}); track.stop(); if (tap) input.disconnect(tap); },
   };
 }

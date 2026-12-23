@@ -5,8 +5,8 @@ cd "$(dirname "$0")/.." || exit 1
 mkdir -p out/checks
 HEAVY=../../plans/tools/heavy
 typeset -A CMD
-CMD=(c1 "node checks/c1-truth.mjs" c4 "node checks/c4-steady.mjs" c5 "node checks/c5-gestures.mjs" c8 "node checks/c8-perspective.mjs" c9 "node checks/c9-media.mjs" c2c3 "node checks/c2-c3-speed.mjs" c10 "node checks/c10-record.mjs" c11 "node checks/c11-sound.mjs" c12 "node checks/c12-open.mjs" judges "node checks/judges.mjs")
-names=($@); [ $#names -eq 0 ] && names=(c1 c4 c5 c8 c9 c11 c12 judges c2c3 c10)
+CMD=(c1 "node checks/c1-truth.mjs" c4 "node checks/c4-steady.mjs" c5 "node checks/c5-gestures.mjs" c8 "node checks/c8-perspective.mjs" c9 "node checks/c9-media.mjs" c2c3 "node checks/c2-c3-speed.mjs" c10 "node checks/c10-record.mjs" c11 "node checks/c11-sound.mjs" c12 "node checks/c12-open.mjs" c13 "node checks/c13-mishaps.mjs" judges "node checks/judges.mjs")
+names=($@); [ $#names -eq 0 ] && names=(c1 c4 c5 c8 c9 c11 c12 c13 judges c2c3 c10)
 run() { # the exit code goes last in the saved file, so an old pass can never be mistaken for a new one
   local n=$1 q=""; [[ $n == c2c3 || $n == c10 ]] && [ -x $HEAVY ] && q="$HEAVY --kind bench --mem 3 --"
   { date; ${=q} ${=CMD[$n]}; echo "exit $?"; } > out/checks/$n.txt 2>&1

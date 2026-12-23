@@ -2,6 +2,7 @@
 //   tap    one hand pinches shut and opens again while the other stays open: next / previous
 //   twist  the frame rolls like a steering wheel: -1..1 into live.twist
 //   throw  both hands push at the camera: the pane flies off and stays
+//   tear   both hands on a hanging pane, jerked apart: two panes, one in each hand
 //   grab   pinch on a hanging pane: move; second hand: size and turn; throw out of the picture or crush: gone
 const SHUT = 0.26, OPEN = 0.46, CALM = 0.45; // gap and travel, in hand sizes
 export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) {
@@ -34,7 +35,9 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
       }
       // ---- hanging panes
       for (const [h, s] of H.entries()) if (s.grab) { const g = s.grab, p = g.pin; if (p.leaving || !pins.includes(p)) { s.grab = null; continue; }
-        const o = H[1 - h]; if (o.grab?.pin === p) { if (h === 0) { const v = [(o.tip[0] - s.tip[0]) * A, o.tip[1] - s.tip[1]], L = Math.hypot(...v), a = Math.atan2(v[1], v[0]), m = [(o.tip[0] + s.tip[0]) / 2, (o.tip[1] + s.tip[1]) / 2]; if (!two || two.p !== p || t - two.t0 < 0.13) two = { p, t0: two?.p === p ? two.t0 : t, L, a, m, s: p.goal.scale, g: p.goal.angle, c: [...p.goal.center] }; let da = a - two.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.goal.scale = Math.max(0.12, Math.min(4, (two.s * L) / Math.max(two.L, 0.03))); p.goal.angle = two.g + da; p.goal.center = [two.c[0] + m[0] - two.m[0], two.c[1] + m[1] - two.m[1]]; } }
+        const o = H[1 - h]; if (o.grab?.pin === p) { if (h === 0) { const v = [(o.tip[0] - s.tip[0]) * A, o.tip[1] - s.tip[1]], L = Math.hypot(...v), a = Math.atan2(v[1], v[0]), m = [(o.tip[0] + s.tip[0]) / 2, (o.tip[1] + s.tip[1]) / 2]; if (!two || two.p !== p || t - two.t0 < 0.13) two = { p, t0: two?.p === p ? two.t0 : t, L, a, m, s: p.goal.scale, g: p.goal.angle, c: [...p.goal.center] }; const before = (q) => q.hist.find((x) => t - x.t < 0.24)?.tip || q.tip, b0 = before(s), b1 = before(o), L0 = Math.hypot((b1[0] - b0[0]) * A, b1[1] - b0[1]);
+            if (d.tear && t - two.t0 > 0.2 && L / Math.max(two.L, 0.03) > 1.3 && L / Math.max(L0, 0.03) > 1.35 && L - L0 > 0.8 * (s.size + o.size) / 2) { const r = d.tear(p, v); if (r) { [[o, r[0]], [s, r[1]]].forEach(([q, x]) => { x.goal.center = [x.center[0], x.center[1]]; q.grab = { pin: x, tip: [...q.tip], c: [...x.center] }; x.held = true; }); two = null; emit('tear', { a: r[1], b: r[0] }); continue; } }
+            let da = a - two.a; da = Math.atan2(Math.sin(da), Math.cos(da)); p.goal.scale = Math.max(0.12, Math.min(4, (two.s * L) / Math.max(two.L, 0.03))); p.goal.angle = two.g + da; p.goal.center = [two.c[0] + m[0] - two.m[0], two.c[1] + m[1] - two.m[1]]; } }
         else { if (two?.p === p) { two = null; g.tip = [...s.tip]; g.c = [...p.goal.center]; } p.goal.center = [g.c[0] + s.tip[0] - g.tip[0], g.c[1] + s.tip[1] - g.tip[1]]; }
         p.held = true; live.hold = true; live.holdUntil = t * 1000 + 250; }
     },

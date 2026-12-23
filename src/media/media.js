@@ -266,6 +266,7 @@ const clockApi = (c, length) => ({
   get playing() { return c.playing; }, get time() { return c.pos; }, get duration() { return length(); },
   play() { if (c.mode === 'once' && c.pos >= length() - 1e-3) c.pos = 0; c.playing = true; },
   pause() { c.playing = false; },
+  get loop() { return c.mode; }, get speed() { return c.speed; },
   setLoop(m) { c.mode = checkLoop(m); if (m !== 'pingpong') c.dir = 1; },
   setSpeed(v) { c.speed = Math.max(0, Number(v) || 0); },
   seek(t) { c.pos = Math.min(Math.max(0, t), Math.max(0, length() - 1e-6)); },
@@ -574,6 +575,7 @@ async function openVideo(file, k, opts) {
       el,
       get width() { return el.videoWidth; }, get height() { return el.videoHeight; }, get duration() { return length(); },
       get playing() { return playing; }, get time() { return back?.on ? Math.max(0, back.pos) : el.currentTime; }, get reversed() { return !!back?.on; },
+      get loop() { return mode; }, get speed() { return speed; }, get volume() { return el.muted ? 0 : el.volume; },
       get needsClickForSound() { return !!p.hushed; },           // call setVolume() from a click to turn it on
       play() { playing = true; if (!back?.on) run(); },
       pause() { playing = false; el.pause(); },

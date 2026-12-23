@@ -131,7 +131,7 @@ function guard(req, url) {
   if (!/^(localhost|[\d.]+|\[[\da-f:.]+\]|[\w-]+\.local)$/i.test(host)) throw httpError(403, 'wrong host');
   if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) throw httpError(403, 'wrong site');
   if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-media'] !== '1') throw httpError(403, 'wrong caller');
-  if (/^\/__media\/(local|rescue)$/.test(url.pathname) && (url.searchParams.has('path') || req.method === 'GET')) {
+  if (['local', 'rescue'].includes(url.pathname.split('/')[2]) && (url.searchParams.has('path') || req.method === 'GET')) {
     if (req.headers['sec-fetch-site'] !== 'same-origin') throw httpError(403, 'wrong site');
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) throw httpError(403, 'only on this computer');
   }
