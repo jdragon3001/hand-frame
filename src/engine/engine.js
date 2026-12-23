@@ -113,6 +113,7 @@ export class Engine {
     }
     if (f.skeleton) { this.scene.read.bind(); this.skeleton.draw(uni, f.skeleton); }
     f.overlay?.(this, ctx, this.scene);
+    f.beforePresent?.(this, ctx);
     this.blit(this.scene.read, null);
   }
   /** Shader errors of everything in use, for the interface and tests. */
