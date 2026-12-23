@@ -17,7 +17,7 @@ float hold(float x,float w){ return floor(x)+smoothstep(1.-w,1.,fract(x)); }
 float turn(){ return hold(time/u_every,.15/u_every); } // which palette the clock is on; a change is a 150 ms crossfade
 vec3 P[7];
 vec3 neon(float t){ t=sat(t)*4.; int i=int(min(t,3.)); return mix(P[i+2],P[i+3],smoothstep(.42,.58,t-float(i))); }`,
-  params: { hue: { label: 'Colour', min: 0, max: 1, value: 0.08, twist: true, wrap: true }, bands: { label: 'Bands', min: 3, max: 14, value: 7, step: 1 }, glow: { label: 'Glow', min: 0, max: 1, value: 0.5, music: 0.5 }, every: { label: 'Seconds per palette', min: 1.5, max: 12, value: 2.2 }, crawl: { label: 'Drift', min: 0, max: 1, value: 0.35 } },
+  params: { hue: { label: 'Colour', min: 0, max: 1, value: 0.08, twist: true, wrap: true }, bands: { label: 'Bands', min: 3, max: 14, value: 7, step: 1 }, glow: { label: 'Glow', min: 0, max: 1, value: 0.5, music: 0.5 }, every: { label: 'Pace, seconds', min: 1.5, max: 12, value: 2.2 }, crawl: { label: 'Drift', min: 0, max: 1, value: 0.35 } },
   passes: [meter, { name: 'ink', size: [7, 1], format: 'rgba16f', filter: 'nearest', frag: INK + `vec4 effect(vec2 uv){ int i=int(uv.x*7.); float h=turn()+hold(u_hue*6.+.5,.12); int a=int(floor(h)); return vec4(mix(INK[(a%6)*7+i],INK[((a+1)%6)*7+i],fract(h)),1.); }` },
      ...soft(7), ...soft(70, 'wide', 0.125), { name: 'auraH', scale: 0.125, format: 'rgba16f', frag: blurP('person', 'vec2(px.x,0.)', true) }, { name: 'aura', scale: 0.125, format: 'rgba16f', frag: blurP('pass_auraH', 'vec2(0.,px.y)') },
     { name: 'field', scale: 0.5, persist: true, format: 'rgba16f', frag: `float tone(float x){ return 1.15*x/(x+.6); }

@@ -17,6 +17,7 @@ import { createGraph } from '../engine/graph.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => x * x * (3 - 2 * x);
 const SIZES = { wide: [1920, 1080], tall: [1080, 1920] };
+const turn = ([r, g, b], by) => { const hi = Math.max(r, g, b), lo = Math.min(r, g, b), c = hi - lo; if (c < 1e-4) return [r, g, b]; const h = (hi === r ? (g - b) / c : hi === g ? 2 + (b - r) / c : 4 + (r - g) / c) / 6 + by; return [0, 2 / 3, 1 / 3].map((o) => { const x = Math.abs((((h + o) % 1) + 1) % 1 * 6 - 3) - 1; return lo + c * Math.min(1, Math.max(0, x)); }); }; // hue by a part of the circle
 const rgb = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 
 export async function createDirector(canvas, store, hooks = {}) {
@@ -83,10 +84,10 @@ export async function createDirector(canvas, store, hooks = {}) {
   };
   /** Pulls a hanging pane in two, across the direction of the pull (dx, dy). Gives back [the piece on the far side of the pull, the other one]. */
   d.tear = (p, [dx, dy]) => {
-    if (pins.length >= 6 || p.leaving) return null; const c = Math.cos(p.angle), s = Math.sin(p.angle), wide = Math.abs(dx * c + dy * s) >= Math.abs(dy * c - dx * s), [a, b, e, f] = p.shape.quad, mid = (x, y) => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2];
+    if (pins.length >= 6 || p.leaving || !p.shape.quad) return null; pins.splice(pins.indexOf(p), 1); const c = Math.cos(p.angle), s = Math.sin(p.angle), wide = Math.abs(dx * c + dy * s) >= Math.abs(dy * c - dx * s), [a, b, e, f] = p.shape.quad, mid = (x, y) => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2];
     const parts = wide ? [[a, mid(a, b), mid(f, e), f], [mid(a, b), b, e, mid(f, e)]] : [[a, b, mid(b, e), mid(a, f)], [mid(a, f), mid(b, e), e, f]];
     const [m, n] = parts.map((q) => { const x = d.pin(q); if (x) { x.look = p.look; x.shape.up = [...p.shape.up]; } return x; }); const st = engine.stacks.get(p.key); if (st) { engine.stacks.set(m.key, st); engine.stacks.delete(p.key); }
-    engine.drop(p.key + ':old'); pins.splice(pins.indexOf(p), 1); if (!n) return null; emit('pins', pins); const along = (x) => x.center[0] * dx * engine.aspect + x.center[1] * dy; return along(m) > along(n) ? [m, n] : [n, m];
+    engine.drop(p.key + ':old'); emit('pins', pins); const along = (x) => x.center[0] * dx * engine.aspect + x.center[1] * dy; return along(m) > along(n) ? [m, n] : [n, m];
   };
   d.unpin = (p) => { p.leaving = true; };
   d.clearPins = () => pins.forEach((p) => (p.leaving = true));
@@ -120,13 +121,13 @@ export async function createDirector(canvas, store, hooks = {}) {
     if (S.gestures && filter) d.gestures.update(now / 1000, d); else live.twist = null;
     movePins(dt); const heard = d.audio.frame(now); if (d.audio.on) d.audio.upload(engine.gl); hooks.beforeDraw?.(now, dt, d);
     const g = S.outside.grade, drift = g.drift * 0.5, a = now / 1000;
-    const base = rgb(g.color), color = base.map((c, i) => clamp(c * (1 + drift * Math.sin(a * 0.9 + i * 2.1) * 0.7), 0, 1.6));
+    const color = turn(rgb(g.color), -drift * (0.5 + 0.5 * Math.sin(a * 0.55)) * 0.62); // the lamp wanders from its colour towards violet and blue, and back
     const t0 = performance.now(), extra = thumbs.active ? thumbs.needs(new Set()) : null;
     engine.frame({
       now: a, dt, camera: cam?.vf ? { src: cam.vf, w: cam.vf.displayWidth, h: cam.vf.displayHeight, mirror: S.mirror } : null, moved, lm, handOn,
       panes: [...pins, live], outside: { look: S.outside, grade: { ...g, color } }, inverted: S.inverted, edge: { ...S.edge, color: rgb(S.edge.color) },
       skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: S.sound ? heard : null, mediaUniforms: d.media.uniforms, handLight: S.handLight, extraNeeds: extra,
-      overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot), raise: d.controlsUp && engine.aspect > 1 ? 215 : 0 }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
+      overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot), raise: d.controlsUp ? (engine.aspect > 1 ? 215 : 260) : 0, pane: live.presence > 0.3 ? live.shape.quad : null }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
     });
     const t1 = performance.now(); hooks.afterDraw?.(now, d);
     if (cam) { stats.latency.push([cam.at, cam.sent, t0, t1]); if (stats.latency.length > 600) stats.latency.shift(); }

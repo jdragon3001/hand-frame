@@ -4,7 +4,7 @@ export function createAudio() {
   let mic, ticket = 0, ctx, an, input, gain, out, tap, el, owned, mags, bytes, prev, on = false, kind = null, peak = 1e-3, last = 0, muted = false, vol = 1;
   const flux = [], env = { beat: 0, bass: 0, mid: 0, high: 0, level: 0 }, top = { bass: 1e-4, mid: 1e-4, high: 1e-4, level: 1e-4 }, spectrum = new Uint8Array(256), subs = new Set(); const pace = createTempo(); let lastBeat = -1, texDirty = false, tex = null;
   const start = () => { if (ctx) return ctx.resume(); ctx = new AudioContext({ latencyHint: 'interactive' }); an = ctx.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0; gain = ctx.createGain(); gain.gain.value = muted ? 0 : vol; out = ctx.createMediaStreamDestination(); mags = new Float32Array(an.frequencyBinCount); prev = new Float32Array(an.frequencyBinCount); return ctx.resume(); };
-  const drop = () => { ticket++; input?.disconnect(); input = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; if (owned) { el.pause(); URL.revokeObjectURL(el.src); el.remove?.(); } el = null; owned = false; on = false; kind = null; };
+  const drop = () => { ticket++; input?.disconnect(); if (input && kind === 'media') input.connect(gain); /* the video goes on sounding, only nobody listens to it any more */ input = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; if (owned) { el.pause(); URL.revokeObjectURL(el.src); el.remove?.(); } el = null; owned = false; on = false; kind = null; };
   function plug(node, k, hear) { input = node; node.connect(an); node.connect(out); if (hear) { node.connect(gain); gain.connect(ctx.destination); } on = true; kind = k; flux.length = 0; pace.reset(); }
   const fire = (t) => { env.beat = 1; lastBeat = t; for (const f of subs) f(t); };
   const audio = {

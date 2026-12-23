@@ -4,7 +4,7 @@
 //   rescue   /__media/rescue    pictures and videos Chrome cannot open: `sips` for HEIC, TIFF, PSD; `ffmpeg` for ProRes etc.
 //   local    /__media/local     a file on this Mac by its path (file:///Users/... pasted into the page)
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, open, rm, stat, access, link } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, rm, stat, access, link } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { randomUUID } from 'node:crypto';
@@ -104,6 +104,7 @@ export function savePlugin({ dir, ffmpeg = 'ffmpeg' } = {}) {
     name: 'media-save',
     configResolved(c) { dir = path.resolve(c.root, dir ?? 'out/clips'); },
     configureServer(server) {
+      readdir(dir).then(async (l) => { for (const f of l) if (/^\.[\da-f-]{36}\.part$/.test(f) && Date.now() - (await stat(path.join(dir, f))).mtimeMs > 36e5) await rm(path.join(dir, f), { force: true }); }).catch(() => {});  // left by a crash, cannot be played
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url, 'http://x');
         if (!url.pathname.startsWith('/__media/')) return next();

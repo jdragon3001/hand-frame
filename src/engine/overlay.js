@@ -16,7 +16,7 @@ precision highp float; in vec2 v_p; flat in float v_len, v_r, v_a; out vec4 o; u
 void main(){ vec2 p=v_p; p.x=max(abs(p.x)-v_len,0.); float d=length(p)-v_r; float w=max(fwidth(length(v_p)),1e-5); float a=(1.-smoothstep(-w*.5,w*.75,d))*v_a*alpha; o=vec4(col*a,a); }`;
 export class Skeleton {
   constructor(gl) { this.gl = gl; this.p = new Program(gl, VS, FS, 'skeleton'); }
-  draw(u, { dot = '#19ff2e', bone = '#ff2433', alpha = 1, dotR = 4.6, lineR = 1.5 } = {}) {
+  draw(u, { dot = '#19ff2e', bone = '#ff2433', alpha = 1, dotR = 6, lineR = 2 } = {}) {
     const gl = this.gl; if (alpha <= 0 || !(u.handOn[0] || u.handOn[1]) || !this.p.use()) return;
     const c = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

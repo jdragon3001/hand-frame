@@ -1,6 +1,6 @@
 // A look is an ordered list of layers. Every effect alone is a look; these are combinations worth having ready.
 import { effects } from '../effects/index.js';
-import { defaults } from '../engine/layer.js';
+import { defaults } from '../engine/layer.js'; import { START, tame } from './store.js';
 let n = 1; export const uid = () => `${Date.now().toString(36)}${(n++).toString(36)}`;
 export const layer = (id, params = {}, extra = {}) => ({ uid: uid(), id, params: { ...defaults(effects.get(id)), ...params }, mix: 1, on: true, ...extra });
 export const solo = (id) => ({ id: 'fx:' + id, name: effects.get(id).name, layers: [layer(id)] });
@@ -22,5 +22,8 @@ export const combos = () => Object.entries(COMBOS).filter(([, c]) => c.layers.ev
 const ORDER = ['colour', 'drawn', 'broken', 'optical', 'time', 'body', 'worlds'];
 export const effectIds = () => [...effects.values()].filter((e) => !e.media && !e.hidden).sort((a, b) => ORDER.indexOf(a.family) - ORDER.indexOf(b.family)).map((e) => e.id);
 export function clean(look) { // drops layers whose effect no longer exists
-  if (!look?.layers) return null; const layers = look.layers.filter((l) => effects.has(l.id)).map((l) => ({ ...layer(l.id, l.params), ...l, params: { ...defaults(effects.get(l.id)), ...l.params } })); return layers.length ? { ...look, layers } : null;
+  const tidy = (list) => (Array.isArray(list) ? list : []).filter((l) => l && effects.has(l.id)).map((l) => ({ ...layer(l.id), ...(typeof l.uid === 'string' ? { uid: l.uid } : {}), on: l.on !== false, mix: Number.isFinite(l.mix) ? l.mix : 1, params: tame(defaults(effects.get(l.id)), l.params) }));
+  if (!look || typeof look !== 'object') return null; const layers = tidy(look.layers); if (!layers.length) return null; const r = look.room, part = (d, v) => { const t = tame(d, v); return Object.fromEntries(Object.keys(d).filter((k) => v && typeof v === 'object' && k in v).map((k) => [k, t[k]])); };
+  const name = typeof look.name === 'string' && look.name.trim() ? look.name.trim().slice(0, 48) : layers.map((l) => effects.get(l.id).name).join(' + ');
+  const { room, ...rest } = look; return { ...rest, name, layers, ...(r && typeof r === 'object' ? { room: { layers: tidy(r.layers), grade: part(START.outside.grade, r.grade), ...('skeleton' in r ? { skeleton: !!r.skeleton } : {}), ...(r.edge ? { edge: part(START.edge, r.edge) } : {}), ...(typeof r.transition === 'string' ? { transition: r.transition } : {}) } } : {}) };
 }
