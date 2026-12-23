@@ -9,6 +9,11 @@ import { createTracker } from '../input/tracker.js';
 import { HandFilter } from '../input/filter.js';
 import { openCamera, openClip } from './source.js';
 import { createThumbs } from './thumbs.js';
+import { createMediaHub } from './mediahub.js';
+import { createAudio } from '../audio/audio.js';
+import { createSfx } from '../audio/sfx.js';
+import { createGestures } from '../gestures/gestures.js';
+import { createGraph } from '../engine/graph.js';
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ease = (x) => x * x * (3 - 2 * x);
 const SIZES = { wide: [1920, 1080], tall: [1080, 1920] };
@@ -20,7 +25,10 @@ export async function createDirector(canvas, store, hooks = {}) {
   const emit = (n, x) => listeners.get(n)?.forEach((f) => f(x));
   const d = { engine, thumbs, stats, store, on(n, f) { (listeners.get(n) || listeners.set(n, new Set()).get(n)).add(f); return () => listeners.get(n).delete(f); }, emit };
 
-  let source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, alive = true, med = 16;
+  d.media = createMediaHub(engine, emit); d.audio = createAudio(); d.sfx = createSfx(); d.graph = createGraph(engine);
+  d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
+
+  let current = null, source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, alive = true, med = 16;
   const lm = new Float32Array(126), handOn = [0, 0]; const slots = [null, null];
   const live = { key: 'live', shape: new PaneShape(), presence: 0, look: null, prevLook: null, t: 1, transition: '', twist: null, hold: false };
   const pins = []; d.live = live; d.pins = pins; d.slots = slots; d.lm = lm; d.handOn = handOn;
@@ -31,7 +39,8 @@ export async function createDirector(canvas, store, hooks = {}) {
     if (!alive) return vf.close(); stats.dropped += waiting ? 1 : 0; waiting?.vf.close(); waiting = { vf, at, t: at / 1000, id: ++id }; pushToTracker(); count.cam++;
   }
   function pushToTracker() {
-    if (!waiting || !tracker || tracker.busy || pending) return;
+    if (waiting && !tracker) { ready?.vf?.close(); ready = waiting; waiting = null; return; } // still loading: show the picture at once
+    if (!waiting || tracker.busy || pending) return;
     pending = waiting; waiting = null; pending.sent = performance.now(); const c = pending.vf.clone(); if (!tracker.send(c, pending.t, pending.id)) { c.close(); ready?.vf?.close(); ready = pending; pending = null; }
     for (const k of ['person', 'depth']) if (engine.needs?.has(k)) wantMap(k, (pending || ready).vf, (pending || ready).t);
   }
@@ -101,15 +110,16 @@ export async function createDirector(canvas, store, hooks = {}) {
     const both = Math.min(handOn[0], handOn[1]); if (live.hold && (both < 0.05 || live.shape.open < 0.12 || now > live.holdUntil)) live.hold = false;
     const want = both > 0.02 && !live.hold ? 1 : 0; live.fade = clamp((live.fade || 0) + (want ? dt / 0.12 : -dt / 0.2), 0, 1); live.presence = live.hold ? 0 : ease(live.fade) * Math.min(1, both * 1.6);
     for (const p of [live, ...pins]) if (p.t < 1) { p.t = Math.min(1, p.t + dt / S.transitionTime); if (p.t >= 1) p.prevLook = null; }
-    movePins(dt); hooks.beforeDraw?.(now, dt, d);
+    if (S.gestures && filter) d.gestures.update(now / 1000, d); else live.twist = null;
+    movePins(dt); const heard = d.audio.frame(now); if (d.audio.on) d.audio.upload(engine.gl); hooks.beforeDraw?.(now, dt, d);
     const g = S.outside.grade, drift = g.drift * 0.5, a = now / 1000;
     const base = rgb(g.color), color = base.map((c, i) => clamp(c * (1 + drift * Math.sin(a * 0.9 + i * 2.1) * 0.7), 0, 1.6));
     const t0 = performance.now(), extra = thumbs.active ? thumbs.needs(new Set()) : null;
     engine.frame({
       now: a, dt, camera: cam?.vf ? { src: cam.vf, w: cam.vf.displayWidth, h: cam.vf.displayHeight, mirror: S.mirror } : null, moved, lm, handOn,
       panes: [...pins, live], outside: { look: S.outside, grade: { ...g, color } }, inverted: S.inverted, edge: { ...S.edge, color: rgb(S.edge.color) },
-      skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: d.audio?.frame(now), mediaUniforms: d.media?.uniforms, handLight: S.handLight, extraNeeds: extra,
-      overlay: hooks.overlay, beforePresent: (e, ctx) => thumbs.draw(ctx),
+      skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: S.sound ? heard : null, mediaUniforms: d.media.uniforms, handLight: S.handLight, extraNeeds: extra,
+      overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot) }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
     });
     const t1 = performance.now(); hooks.afterDraw?.(now, d);
     if (cam) { stats.latency.push([cam.at, cam.sent, t0, t1]); if (stats.latency.length > 600) stats.latency.shift(); }
@@ -120,8 +130,8 @@ export async function createDirector(canvas, store, hooks = {}) {
   // ---- starting and stopping
   d.startTracking = async () => { tracker = await createTracker({ onResult: onHands, onError: (e) => emit('problem', { kind: 'tracking', message: 'Hand tracking stopped: ' + (e?.message || e) }) }); filter = new HandFilter({ aspect: 16 / 9, mirror: true }); d.filter = filter; pushToTracker(); return tracker; };
   d.open = async (what) => {
-    const old = source; source = null; const h = { onFrame, onEnd: () => emit('camera', { on: false }) };
-    try { source = what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); } finally { old?.close(); }
+    const h = { onFrame: (vf, at) => (mine === current ? onFrame(vf, at) : vf.close()), onEnd: () => mine === current && emit('camera', { on: false }) }, mine = {}; let next;
+    next = what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); source?.close(); source = next; current = mine;
     if (filter) filter.aspect = source.width / source.height; d.source = source; emit('camera', { on: true, ...source }); return source;
   };
   d.close = () => { alive = false; source?.close(); tracker?.close(); for (const m of Object.values(maps)) m.api?.close?.(); for (const f of [pending, waiting, ready, shown]) f?.vf?.close(); };

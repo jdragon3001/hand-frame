@@ -24,6 +24,6 @@ export function createStore(initial = {}) {
     set(patch) { const p = typeof patch === 'function' ? patch(s) : patch; if (!p) return s; const prev = s; s = merge(s, p); for (const k in p) if (p[k] === null || Array.isArray(p[k])) s[k] = p[k]; if ('look' in p) s.look = p.look;
       for (const f of subs) f(s, prev); clearTimeout(timer); timer = setTimeout(() => { const { music, ...keep } = s; try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* full or private */ } }, 300); return s; },
     on(f) { subs.add(f); return () => subs.delete(f); },
-    reset() { localStorage.removeItem(KEY); const { saved, favourites } = s; return this.set({ ...structuredClone(START), saved, favourites }); },
+    reset(extra = {}) { localStorage.removeItem(KEY); const { saved, favourites } = s; return this.set({ ...structuredClone(START), saved, favourites, ...extra }); },
   };
 }

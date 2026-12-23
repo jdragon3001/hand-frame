@@ -1,0 +1,7 @@
+// Very quiet interface sounds, made on the spot.
+export function createSfx() {
+  let ctx, bus, muted = false; const boot = () => { if (!ctx) { ctx = new AudioContext(); bus = ctx.createGain(); bus.gain.value = 0.11; bus.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx.state !== 'closed'; };
+  const tone = (f0, f1, d, g = 1, type = 'sine', at = 0) => { const t = ctx.currentTime + at, o = ctx.createOscillator(), a = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(a).connect(bus); o.start(t); o.stop(t + d + 0.02); };
+  const S = { open: () => { tone(320, 640, 0.14, 0.5); tone(480, 960, 0.18, 0.3, 'sine', 0.03); }, close: () => tone(560, 260, 0.13, 0.4), tap: () => { tone(1250, 900, 0.05, 0.6, 'triangle'); tone(2500, 1900, 0.03, 0.2); }, throw: () => { tone(200, 900, 0.22, 0.5, 'triangle'); }, land: () => tone(170, 90, 0.18, 0.9), grab: () => tone(420, 520, 0.06, 0.5, 'triangle'), delete: () => tone(300, 70, 0.22, 0.5, 'triangle'), rec: () => { tone(880, 880, 0.08, 0.5); tone(1320, 1320, 0.1, 0.4, 'sine', 0.09); }, stop: () => { tone(1320, 1320, 0.07, 0.4); tone(880, 880, 0.12, 0.5, 'sine', 0.08); } };
+  return { play(n) { if (muted || !navigator.userActivation?.hasBeenActive || !boot()) return; S[n]?.(); }, setMuted(m) { muted = m; } };
+}

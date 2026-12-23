@@ -39,6 +39,8 @@ export class Engine {
     this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
     this.handMask = this.makeHandMask ? this.makeHandMask(gl, w, h) : null;
   }
+  /** A copy of the picture so far, small, so the graph can show it while drawing on it. */
+  tmpPane(scene) { if (!this.small) this.small = new Target(this.gl, 320, 180, {}); const gl = this.gl; if (this.smallAt !== this.frameNo) { this.smallAt = this.frameNo; gl.disable(gl.BLEND); this.blit(scene.read, this.small); } return this.small.tex; }
   blit(src, target) {
     const gl = this.gl; if (target) target.bind(); else { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); }
     this.pBlit.use(); this.pBlit.set({ src }).draw();
