@@ -70,7 +70,7 @@ export async function createDirector(canvas, store, hooks = {}) {
     if (handOn[0] && handOn[1]) live.shape.update([pt(0, 8), pt(1, 8), pt(1, 4), pt(0, 4)], engine.aspect);
     return S;
   }
-  const pt = (h, i) => [lm[(h * 21 + i) * 3], lm[(h * 21 + i) * 3 + 1]]; d.point = pt;
+  const pt = (h, i) => [lm[(h * 21 + i) * 3], lm[(h * 21 + i) * 3 + 1]]; d.point = pt; d.maps = maps; d.idle = () => (!tracker || !tracker.busy) && !pending && Object.values(maps).every((m) => m.state !== 'loading' && !m.api?.busy); // for film-making: nothing is still being worked out
   d.setLook = (look, pane = live, transition) => {
     if (pane.look === look) return; const S = store.get(); if (pane.look && look && pane.look.id !== look.id) { engine.drop(pane.key + ':old'); const old = engine.stacks.get(pane.key); if (old) { engine.stacks.set(pane.key + ':old', old); engine.stacks.delete(pane.key); } pane.prevLook = pane.look; pane.t = 0; const all = [...transitions.keys()]; const want = transition || S.transition; pane.transition = want === 'any' ? all[(Math.random() * all.length) | 0] || '' : want === 'cut' ? '' : want; if (want === 'cut') pane.t = 1; }
     pane.look = look;
@@ -119,7 +119,7 @@ export async function createDirector(canvas, store, hooks = {}) {
       now: a, dt, camera: cam?.vf ? { src: cam.vf, w: cam.vf.displayWidth, h: cam.vf.displayHeight, mirror: S.mirror } : null, moved, lm, handOn,
       panes: [...pins, live], outside: { look: S.outside, grade: { ...g, color } }, inverted: S.inverted, edge: { ...S.edge, color: rgb(S.edge.color) },
       skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: S.sound ? heard : null, mediaUniforms: d.media.uniforms, handLight: S.handLight, extraNeeds: extra,
-      overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot) }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
+      overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot), raise: d.controlsUp && engine.aspect > 1 ? 215 : 0 }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
     });
     const t1 = performance.now(); hooks.afterDraw?.(now, d);
     if (cam) { stats.latency.push([cam.at, cam.sent, t0, t1]); if (stats.latency.length > 600) stats.latency.shift(); }
@@ -131,7 +131,7 @@ export async function createDirector(canvas, store, hooks = {}) {
   d.startTracking = async () => { tracker = await createTracker({ onResult: onHands, onError: (e) => emit('problem', { kind: 'tracking', message: 'Hand tracking stopped: ' + (e?.message || e) }) }); filter = new HandFilter({ aspect: 16 / 9, mirror: true }); d.filter = filter; pushToTracker(); return tracker; };
   d.open = async (what) => {
     const h = { onFrame: (vf, at) => (mine === current ? onFrame(vf, at) : vf.close()), onEnd: () => mine === current && emit('camera', { on: false }) }, mine = {}; let next;
-    next = what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); source?.close(); source = next; current = mine;
+    next = what?.open ? await what.open(h) : what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); source?.close(); source = next; current = mine;
     if (filter) filter.aspect = source.width / source.height; d.source = source; emit('camera', { on: true, ...source }); return source;
   };
   d.close = () => { alive = false; source?.close(); tracker?.close(); for (const m of Object.values(maps)) m.api?.close?.(); for (const f of [pending, waiting, ready, shown]) f?.vf?.close(); };

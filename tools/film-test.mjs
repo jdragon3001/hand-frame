@@ -1,0 +1,1 @@
+export default { clip: 'footage/real/default.mp4', scenes: [{ from: 1, seconds: 2, caption: 'Hold up your hands|a pane opens between them', setup: (hf, L) => hf.store.set({ look: L.solo('contour'), graph: true }), events: [[1, (hf, L) => hf.store.set({ look: L.solo('halftone') })]] }] };

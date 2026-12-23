@@ -1,6 +1,6 @@
 # Adding an effect
 
-One file: `src/effects/<family>/<id>.js` (families: colour, drawn, broken, optical, time, body). It shows up in the picker by itself.
+One file: `src/effects/<family>/<id>.js` (families: colour, drawn, broken, optical, time, body, worlds; `media` is the picture-in-the-pane layer). It shows up in the picker by itself.
 
 ```js
 export default {

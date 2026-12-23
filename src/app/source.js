@@ -1,6 +1,6 @@
 // Camera (or a clip that plays the part of the camera) as a stream of VideoFrames.
 export async function openCamera({ deviceId, onFrame, onEnd }) {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60, min: 24 } } });
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } });
   const track = stream.getVideoTracks()[0], set = track.getSettings(); let live = true;
   track.addEventListener('ended', () => live && onEnd?.());
   if (window.MediaStreamTrackProcessor) { // shortest path: no video element, no extra frame of delay

@@ -1,0 +1,2 @@
+// How much louder the sound got since the last look, low notes counting most. db: loudness per band in decibels; prev is kept by the caller.
+export function jumpOf(db, prev, hz) { let fl = 0; for (let i = 1; i < db.length; i++) { const m = db[i] > -100 ? 10 ** (db[i] / 20) : 0, L = Math.log1p(m * 900), d = L - prev[i], f = i * hz; if (d > 0 && f < 9000) fl += d * (f < 160 ? 5 : f < 2000 ? 0.7 : 0.35); prev[i] = L; } return fl; }

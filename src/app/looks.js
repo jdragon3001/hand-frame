@@ -12,9 +12,11 @@ const COMBOS = {
   'gold-coin': { name: 'Gold coin', layers: [['relief', { stone: 'Gold' }], ['loupe', { zoom: 1.4 }]] },
   'ink-rain': { name: 'Ink in rain', layers: [['ink'], ['water', { choppy: 0.6 }]] },
   'heat-maze': { name: 'Heat maze', layers: [['thermal'], ['kaleidoscope', { arms: 8 }]] },
+  // a look may bring its own room: { layers:[…] for outside, grade, skeleton, edge, transition }; the old room comes back afterwards
+  'home-video': { name: 'Home video, 1996', layers: [['homevideo']], room: { layers: [['homevideo', { warm: 0.08, years: 0.35, linger: 0, date: 'On' }]], grade: { dim: 0.12, blur: 0, mono: 0, tint: 0, vignette: 0, drift: 0 }, skeleton: false, edge: { width: 0, glow: 0.22, color: '#ffc58a' } } },
   'old-future': { name: 'Old future', layers: [['threads'], ['aurora']] },
 };
-export const combos = () => Object.entries(COMBOS).filter(([, c]) => c.layers.every(([id]) => effects.has(id))).map(([id, c]) => ({ id, name: c.name, layers: c.layers.map(([i, p, e]) => layer(i, p, e)) }));
+export const combos = () => Object.entries(COMBOS).filter(([, c]) => c.layers.every(([id]) => effects.has(id))).map(([id, c]) => ({ id, name: c.name, layers: c.layers.map(([i, p, e]) => layer(i, p, e)), ...(c.room ? { room: { ...c.room, layers: (c.room.layers || []).filter(([i]) => effects.has(i)).map(([i, p]) => layer(i, p)) } } : {}) }));
 const ORDER = ['colour', 'drawn', 'broken', 'optical', 'time', 'body', 'worlds'];
 export const effectIds = () => [...effects.values()].filter((e) => !e.media).sort((a, b) => ORDER.indexOf(a.family) - ORDER.indexOf(b.family)).map((e) => e.id);
 export function clean(look) { // drops layers whose effect no longer exists

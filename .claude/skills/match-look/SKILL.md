@@ -1,27 +1,32 @@
 ---
 name: match-look
-description: Turn a vague wish or a reference picture or video ("make it feel like this film", "moodier", "like that TikTok") into a complete Hand frame look - effect stack, settings, outside and transition - compared side by side with the reference. Use to copy, sharpen or refine a look rather than to code one new effect.
+description: Turn a vague wish or a reference picture or video ("make it feel like this film", "moodier", "sad 90s home video", "like that TikTok") into a complete Hand frame look - what the pane shows, what the room outside becomes, how it moves - and check it side by side. Use to copy, sharpen or refine a look; for one named thing ("a jellyfish") use new-effect.
 ---
 # Match a look
 
-Result: a saved look (JSON) that opens in the app with one key, plus a side-by-side picture.
+Result: one look that opens in the app and that someone would name out loud ("the home video one"), plus pictures you have opened.
 
-1. **Get the reference as stills.** A video: `ffmpeg -nostdin -v error -i <file> -vf fps=1,scale=960:-1 out/match/ref-%02d.jpg`. Phone screen recordings: crop the phone interface off first. No reference, only words: name a film, photo style or printed thing that has the feeling, and use that in words.
-2. **Write the brief, seven lines, and show it before building:** darkest tone and its tint · brightest tone and its tint · how many colours · edges (soft, line, none) · texture (grain, dots, clean) · what moves and how fast · room outside the pane (dark, grey, blurred, normal).
-   Measure, don't guess, for the first three: `node .claude/skills/match-look/palette.mjs out/match/ref-01.jpg`
-3. **Build from what exists.** `node .claude/skills/match-look/try.mjs --list` prints every effect with its settings. One effect that does the work, at most two that season it, low `mix` on the last. If none has the right bones, use the `new-effect` skill, then come back.
-4. **Try three different stacks at once**, not one tuned three times:
-   `node .claude/skills/match-look/try.mjs --ref out/match/ref-01.jpg --looks out/match/looks.json --out out/match`
-   `looks.json` is `[{ "name": "A", "layers": [{ "id": "duotone", "params": { "pair": 2 }, "mix": 1 }], "outside": { "dim": 0.7, "blur": 8, "mono": 0.5, "tint": 0.4, "color": "#203a5e", "vignette": 0.7 } }]`
-5. **Open `out/match/side.jpg`** (reference first). For each of the seven lines say same, close or off. Fix the worst line only. Stop when nothing is off.
-6. **Hand over:** `out/match/<name>.look.json` and the seven lines with what each became. To use it: drop the file on the app.
+## 1. Find the idea before the settings
+Write one sentence on what the pane *means* against the room. Not "VHS on top of echo" but "the room is a cold, worn tape; the only warm thing left is what you hold between your fingers". The contrast between pane and room carries the feeling: choose it first (warm/cold, moving/frozen, colour/none, sharp/lost, now/then). If you could swap in another request and the sentence still fits, it is too weak.
 
-## What makes looks miss
-- Outside the pane is half the look. A right effect in a bright room still feels wrong: dim to 0.6 or more for anything moody.
-- Compare tone before colour: if the darkest tenth of the picture is off, no hue will save it.
-- Grain and scan lines on top of a drawn effect turn to mush. Texture goes last and only once.
-- "Moodier" nearly always means darker outside, fewer colours, slower. "More energy" means faster change and a harder transition, not more saturation.
-- Time effects (echo, datamosh) go first in the stack, colour after them, texture last.
+Then the sharp brief, six lines, printed before you build: darkest tone and tint · brightest tone and tint · how many colours · texture (once) · what moves and how fast · the one detail people will point at (a date stamp, a crack, falling ash).
+Reference video: `ffmpeg -nostdin -v error -i <file> -vf fps=1,scale=960:-1 out/match/ref-%02d.jpg`, crop phone interface off. Measure tones: `node .claude/skills/match-look/palette.mjs <jpg…>`. Words only: picture one real film or object and put its numbers in the brief.
 
-## Worked example
-Reference `hand-filter.mov`: near-black blue room · neon green on near-black · three colours · thick contour lines · clean · changes every 1.2 s with hard cuts · room dark. Became: `contour` alone, outside dim 0.5, tint, skeleton with green dots and red bones, `auto` every 1.2 s, transition cut.
+## 2. Build it, with new code if the idea needs it
+`node .claude/skills/match-look/try.mjs --list` shows every effect and setting; look at `out/judge/a/sheet.jpg` if it exists. If one effect already IS the idea, use it. Usually none is: then **write one effect for this look** (rules in the `new-effect` skill) with sliders that let the same effect also dress the room, as `src/effects/broken/homevideo.js` does. Do not settle for a stack of two half-right effects: we tried both ways on the same request and the stack lost badly.
+
+A look: `{ "name": "…", "layers": [{ "id": "…", "params": {}, "mix": 1 }], "room": { "layers": [{ "id": "…", "params": {} }], "grade": { "dim": 0.5, "blur": 0, "mono": 0.1, "tint": 0.4, "color": "#ffb3cc", "vignette": 0.6, "drift": 0.5 }, "skeleton": false, "edge": { "width": 0, "glow": 0.2, "color": "#ffc58a" }, "transition": "cut" } }`
+
+## 3. Look, twice
+`node .claude/skills/match-look/try.mjs --looks out/match/looks.json --at 1,2.5 [--ref ref.jpg] --out out/match` then the same with `--clip footage/real/dytto.mp4 --t 9`. `--full` fills the frame with the pane, for judging the inside. Open the pictures. Ask of each: could I name the wish from this picture alone? What is the weakest line of the brief? Fix that one. Three or four rounds.
+
+## 4. Hand over
+Add it to `COMBOS` in `src/app/looks.js` (it appears under Stacks), or give the `.look.json` that `try.mjs` wrote: dropping it on the app opens it. Do not change what the app opens with, unless asked. Say the idea in one sentence, and which line of the brief is still weakest.
+
+## Traps
+- Most effects brighten a dim picture by themselves (`lift`). Stacked, the middle goes pale: lower `mix`, or lift only once.
+- `dim` above 0.6 with `vignette` on a dark clip is plain black. For sad, use 0.1 to 0.4 and a strong cold tint; for menace, go dark.
+- The green and red skeleton kills any mood that is not "tech": `"skeleton": false`.
+- "Moodier" is darker outside, fewer colours, slower. "More energy" is faster change and harder cuts, not more saturation.
+- Order: time effects, then colour, then texture last and only once.
+- Time effects have no past in the first seconds: use `--at 4` for them.
