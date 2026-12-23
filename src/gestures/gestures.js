@@ -18,7 +18,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
         s.tip = [(lm[(h * 21 + 4) * 3] + lm[(h * 21 + 8) * 3]) / 2, (lm[(h * 21 + 4) * 3 + 1] + lm[(h * 21 + 8) * 3 + 1]) / 2]; const palm = [lm[(h * 21 + 9) * 3], lm[(h * 21 + 9) * 3 + 1]];
         s.hist.push({ t, size, gap: s.gap, tip: [...s.tip], palm }); while (s.hist.length > 2 && t - s.hist[0].t > 0.6) s.hist.shift();
         const was = s.shut; if (!s.shut && s.gap < SHUT) { s.shut = true; s.shutAt = t; } else if (s.shut && s.gap > OPEN) { s.shut = false; s.openAt = t; } if (s.gap > OPEN) s.lastOpen = t;
-        if (!was && s.shut) onShut(h, t, d, A); if (was && !s.shut) onOpen(h, t, d, A);
+        if (!was && s.shut) onShut(h, t, d, A); else if (s.shut && !s.grab && t - s.shutAt < 0.35 && pins.length) tryGrab(h, t, d, A); if (was && !s.shut) onOpen(h, t, d, A);
       }
       const both = handOn[0] > 0.6 && handOn[1] > 0.6, up = both && H[0].gap > OPEN && H[1].gap > OPEN; if (up) steady += dt; else if (!both) steady = 0;
       // ---- steering wheel
@@ -27,7 +27,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
       // ---- push
       if (up && live.presence > 0.7 && steady > 0.35 && t - coolThrow > 1.6 && !H[0].grab && !H[1].grab) {
         const g = H.map((s) => { const old = s.hist.find((x) => t - x.t < 0.26); return old && t - old.t > 0.12 ? { k: Math.log(s.size / old.size), v: Math.log(s.size / old.size) / (t - old.t), m: Math.hypot((s.hist.at(-1).palm[0] - old.palm[0]) * A, s.hist.at(-1).palm[1] - old.palm[1]) / s.size } : { k: 0, v: 0, m: 9 }; });
-        if (g.every((x) => x.k > 0.17 && x.v > 0.85 && x.m < 1.1) && live.shape.open > 0.35) { coolThrow = t; steady = 0; const c = live.shape.center, p = d.pin(live.shape.quad.map((q) => [...q]), { scale: 0.74, to: [c[0] + (c[0] - 0.5) * 0.06, Math.min(0.9, c[1] + 0.03)], move: true }); if (p) { live.hold = true; live.holdUntil = t * 1000 + 1300; emit('throw', p); } }
+        if (g.every((x) => x.k > 0.145 && x.v > 0.75 && x.m < 1.1) && live.shape.open > 0.12) { coolThrow = t; steady = 0; const c = live.shape.center, p = d.pin(live.shape.quad.map((q) => [...q]), { scale: 0.74, to: [c[0] + (c[0] - 0.5) * 0.06, Math.min(0.9, c[1] + 0.03)], move: true }); if (p) { live.hold = true; live.holdUntil = t * 1000 + 1300; emit('throw', p); } }
       }
       // ---- hanging panes
       for (const [h, s] of H.entries()) if (s.grab) { const g = s.grab, p = g.pin; if (p.leaving || !pins.includes(p)) { s.grab = null; continue; }
@@ -37,9 +37,12 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
     },
     reset() { H.forEach((s) => { s.grab = null; s.hist.length = 0; }); two = null; twist = 0; },
   };
-  function onShut(h, t, d, A) {
+  function tryGrab(h, t, d, A) { // both hands may close a moment apart, so this is asked again for a third of a second
     const s = H[h], o = H[1 - h], other = d.handOn[1 - h] > 0.6; const free = !other || o.gap < 0.4 || o.grab || d.live.presence < 0.3;
-    if (free) { const p = [...d.pins].reverse().find((x) => !x.leaving && inside(s.tip, x.shape.quad, A)); if (p) { s.grab = { pin: p, tip: [...s.tip], c: [...p.goal.center] }; s.tapOk = false; emit('grab', { pin: p, hand: h }); return; } }
+    if (free) { const p = [...d.pins].reverse().find((x) => !x.leaving && inside(s.tip, x.shape.quad, A)); if (p) { s.grab = { pin: p, tip: [...s.tip], c: [...p.goal.center] }; s.tapOk = false; emit('grab', { pin: p, hand: h }); return true; } } return false;
+  }
+  function onShut(h, t, d, A) {
+    if (tryGrab(h, t, d, A)) return; const s = H[h], o = H[1 - h], other = d.handOn[1 - h] > 0.6;
     const pre = s.hist.filter((x) => t - x.t < 0.45), fast = pre.some((x) => x.gap > 0.62 && t - x.t < 0.3); const oh = o.hist.filter((x) => t - x.t < 0.4).map((x) => x.gap);
     s.tapOk = other && fast && steady > 0.45 && d.live.presence > 0.6 && oh.length > 3 && Math.min(...oh) > 0.5; s.from = s.hist.at(-1).palm;
   }
