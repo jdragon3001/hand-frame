@@ -9,6 +9,7 @@ const IO = '\nin vec2 v_uv; out vec4 fragColor;\n';
 const BLIT_FS = `#version 300 es
 precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void main(){ o=vec4(texture(src,v_uv).rgb,1.); }`;
 // the room outside: dim, soft, less colour, a coloured light, a gentle vignette
+const inverse3 = (m) => { const [a, b, c, d, e, f, g, h, i] = m, A = e * i - f * h, B = f * g - d * i, C = d * h - e * g, k = 1 / (a * A + b * B + c * C); return [A, c * h - b * i, b * f - c * e, B, a * i - c * g, c * d - a * f, C, b * g - a * h, a * e - b * d].map((x) => x * k); }; // columns first or rows first, it is the same rule
 const clampStep = (v, to, by) => v + Math.max(-by, Math.min(by, to - v));
 const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift; uniform vec3 gColor;` + IO + `void main(){
   vec3 c=gBlur>.5?srcBlur(v_uv,gBlur).rgb:texture(src,v_uv).rgb; float tint=1.-pow(1.-gTint,1.8); vec3 lampC=pow(gColor,vec3(1.45)); c=mix(c,vec3(luma(c)),1.-pow(1.-gMono,1.8));
@@ -22,6 +23,7 @@ const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift
   fragColor=vec4(toSrgb(l),1.); }`;
 // the pane is a lamp: its mean colour, taken all over it and smoothed over a fifth of a second, falls on what is near
 const SPILL_FS = PRELUDE + `uniform sampler2D prev; uniform float seen;` + IO + `void main(){ vec3 s=vec3(0.); for(int y=0;y<6;y++)for(int x=0;x<8;x++){ vec2 k=(vec2(x,y)+.5)/vec2(8.,6.); s+=toLin(texture(src,mix(mix(quad[3],quad[2],k.x),mix(quad[0],quad[1],k.x),k.y)).rgb); } fragColor=vec4(mix(s/48.,texelFetch(prev,ivec2(0),0).rgb,seen),1.); }`;
+const PHOTO_FS = PRELUDE + `uniform mat3 back; uniform float flash;` + IO + `void main(){ vec3 q=back*vec3(paneUV(v_uv),1.); vec3 c=texture(src,q.xy/q.z/vec2(aspect,1.)).rgb; fragColor=vec4(mix(c,vec3(1.),flash),1.); }`; // a frozen pane: the picture it had, wherever it hangs now
 const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB, spill; uniform float presence, t, edge, edgeGlow, front, inverted, handLight; uniform vec3 edgeColor;
 vec3 A(vec2 uv){return texture(picA,uv).rgb;} vec3 B(vec2 uv){return texture(picB,uv).rgb;}
 ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(uv),smoothstep(0.,1.,t)),1.); }'}
@@ -38,13 +40,14 @@ export class Engine {
   constructor(canvas, { w = 1920, h = 1080, effects, transitions = new Map(), handMask = null }) {
     canvas.width = w; canvas.height = h; this.canvas = canvas; this.gl = createGL(canvas); this.effects = effects; this.transitions = transitions;
     this.pBlit = new Program(this.gl, FULL_VS, BLIT_FS, 'blit'); this.pBlit.finish();
-    this.pGrade = new Program(this.gl, FULL_VS, GRADE_FS, 'grade'); this.pSpill = new Program(this.gl, FULL_VS, SPILL_FS, 'pane light'); this.spills = new Map();
+    this.pGrade = new Program(this.gl, FULL_VS, GRADE_FS, 'grade'); this.pSpill = new Program(this.gl, FULL_VS, SPILL_FS, 'pane light'); this.spills = new Map(); this.pPhoto = new Program(this.gl, FULL_VS, PHOTO_FS, 'photo'); this.stills = new Map();
     this.comp = new Map(); this.stacks = new Map(); this.skeleton = new Skeleton(this.gl); this.makeHandMask = handMask; this.frameNo = 0;
     this.resize(w, h);
   }
   resize(w, h) {
     const gl = this.gl; this.w = w; this.h = h; this.canvas.width = w; this.canvas.height = h; this.aspect = w / h;
     for (const s of this.stacks.values()) s.forEach((e) => e.layer?.dispose()); this.stacks.clear();
+    for (const k of [...this.stills.keys()]) this.dropStill(k);
     this.scene?.dispose(); this.scene = new PingPong(gl, w, h); this.tmp?.dispose(); this.tmp = new Target(gl, w, h, { mips: true });
     this.res?.dispose(); this.handMask?.dispose?.(); this.res = new Resources(gl, w, h, (s, t) => this.blit(s, t));
     this.handMask = this.makeHandMask ? this.makeHandMask(gl, w, h) : null;
@@ -67,7 +70,13 @@ export class Engine {
     if (list.length) this.stacks.set(key, list); else this.stacks.delete(key);
     return list;
   }
-  drop(key) { this.spills.get(key)?.dispose(); this.spills.delete(key); (this.stacks.get(key) || []).forEach((e) => e.layer.dispose()); this.stacks.delete(key); }
+  dropStill(key) { const s = this.stills.get(key); if (!s) return; s.now.dispose(); s.pic.dispose(); this.stills.delete(key); }
+  /** The first time: keep the picture and where it was. After that: the kept picture, moved with the pane. */
+  photo(p, c, u, dt) {
+    let s = this.stills.get(p.key); if (!s) { s = { now: new Target(this.gl, this.w, this.h, {}), pic: new Target(this.gl, this.w, this.h, {}), back: inverse3(p.shape.inv), flash: 1 }; this.stills.set(p.key, s); this.blit(this.runStack(p.key, p.look, c), s.pic); }
+    if (!this.pPhoto.use()) return s.pic.tex; s.flash = Math.max(0, s.flash - dt * 4); s.now.bind(); this.pPhoto.set({ ...u, src: s.pic, back: s.back, flash: s.flash * s.flash }).draw(); return s.now;
+  }
+  drop(key) { this.dropStill(key); this.spills.get(key)?.dispose(); this.spills.delete(key); (this.stacks.get(key) || []).forEach((e) => e.layer.dispose()); this.stacks.delete(key); }
   needsOf(look, set) { for (const l of look?.layers || []) if (l.on !== false) for (const n of this.def(l.id)?.needs || []) set.add(n); return set; }
   runStack(key, look, ctx, input = this.res.cam.tex) {
     let t = input;
@@ -116,7 +125,7 @@ export class Engine {
       if (p.presence <= 0.002) continue;
       const s = p.shape, u = { ...uni, quad: s.quad.flat(), paneInv: s.inv, open: s.open, paneCenter: s.center, paneAngle: s.angle, paneAspect: s.sheetAspect };
       const c = { ...ctx, uniforms: u, twist: p.twist ?? null, pane: p };
-      const B = this.runStack(p.key, p.look, c); const tr = p.prevLook && p.t < 1; const A = tr ? this.runStack(p.key + ':old', p.prevLook, c) : B;
+      let B; if (p.photo) B = this.photo(p, c, u, f.dt); else { this.dropStill(p.key); B = this.runStack(p.key, p.look, c); } const tr = p.prevLook && p.t < 1; const A = tr ? this.runStack(p.key + ':old', p.prevLook, c) : B;
       if (!tr && this.stacks.has(p.key + ':old')) this.drop(p.key + ':old');
       const prog = this.compProgram(tr ? p.transition : ''); if (!prog.use()) continue;
       let sp = this.spills.get(p.key); const fresh = !sp; if (!sp) this.spills.set(p.key, sp = new PingPong(this.gl, 1, 1, { format: 'rgba16f' }));

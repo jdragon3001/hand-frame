@@ -14,7 +14,12 @@ export class HandFilter {
       const straight = known ? c(...A) <= c(...B) : (hs[0].lm[27] < hs[1].lm[27]) !== this.mirror; pick = straight ? [hs[0], hs[1]] : [hs[1], hs[0]]; }
     else if (hs.length === 1) { const a = cost(S[0], hs[0]), b = cost(S[1], hs[0]); const k = a == null && b == null ? first(hs[0]) : (a ?? 9) <= (b ?? 9) ? 0 : 1; const best = k ? b : a; pick[best != null && best > 0.45 ? first(hs[0]) : k] = hs[0]; }
     S.forEach((s, k) => { const h = pick[k]; if (!h) return void (s.live = false);
-      const fresh = t - s.seen > 0.6; s.gap = t - s.seen; if (fresh) { s.x.set(h.lm); s.v.fill(0); s.id++; s.since = t; s.scale = size(h.lm); s.rise = 0; }
+      const face = (l) => ((l[15] - l[0]) * (l[52] - l[1]) - (l[51] - l[0]) * (l[16] - l[1])) * this.aspect / size(l) ** 2, was = face(s.x), is = face(h.lm); // which way the palm looks; turning round goes through edge-on (0), it cannot jump
+      if (t - s.seen < 0.3 && ((h.label !== s.label && s.label) || (was * is < 0 && Math.min(Math.abs(was), Math.abs(is)) > 0.1))) { // a hand cannot become the other hand: half out of the picture, the finder sometimes mirrors it. Keep its shape and only carry it along, for half a second at most
+        let far = 0; const sz = size(s.x); for (const i of [4, 8, 20]) far += Math.hypot((h.lm[i * 3] - s.x[i * 3]) * this.aspect, h.lm[i * 3 + 1] - s.x[i * 3 + 1]) / 3;
+        if (far > 0.45 * sz && t - (s.odd ??= t) < 0.5) { const c = (l, k) => (l[k] + l[15 + k] + l[27 + k] + l[39 + k] + l[51 + k]) / 5; for (const k of [0, 1]) { const by = c(h.lm, k) - c(s.x, k); for (let i = 0; i < N; i++) { s.x[i * 3 + k] += by; s.v[i * 3 + k] *= 0.5; } } s.seen = t; s.live = true; return; } }
+      s.odd = null;
+      const fresh = t - s.seen > 0.6; s.gap = t - s.seen; if (fresh) { s.x.set(h.lm); s.v.fill(0); s.odd = null; s.id++; s.since = t; s.scale = size(h.lm); s.rise = 0; }
       else { const d = Math.min(0.2, t - s.seen); for (let i = 0; i < 63; i++) { if (i % 3 === 2) { s.x[i] += (h.lm[i] - s.x[i]) * 0.5; continue; }
           const dx = (h.lm[i] - s.x[i]) / d, ad = 1 / (1 + 1 / (2 * Math.PI * this.dCutoff * d)); s.v[i] += (dx - s.v[i]) * ad; }
         for (let i = 0; i < N; i++) { const sp = Math.hypot(s.v[i * 3] * this.aspect, s.v[i * 3 + 1]); const fc = this.minCutoff + this.beta * sp, a = 1 / (1 + 1 / (2 * Math.PI * fc * d)); for (const j of [i * 3, i * 3 + 1]) s.x[j] += (h.lm[j] - s.x[j]) * a; }

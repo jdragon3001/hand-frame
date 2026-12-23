@@ -11,10 +11,10 @@ Built: ✔. Next worth doing: ★.
 7. ✔ Worlds behind the glass (sea, city, thread orb) that shift as the pane moves.
 8. ✔ Node graph over your chest, live, in the recording.
 9. ✔ Turn inside out: the effect everywhere but the pane.
-10. ★ Mirror-pane: the back of a turned-over pane shows a second effect, so flipping the frame flips the look.
-11. ★ Tear: pull a pinned pane apart with two hands to make two panes.
+10. Mirror-pane: the back of a turned-over pane shows a second effect, so flipping the frame flips the look. (Not built: it fights the rule that crossed hands never flip the pane.)
+11. ✔ Tear: pull a pinned pane apart with two hands to make two panes.
 12. ★ Record a "camera move": the pane's path is saved, then the look can be changed after filming.
-13. ★ Stamp: tap a pinned pane to freeze it as a photo that stays while you walk away.
+13. ✔ Stamp: tap a pinned pane to freeze it as a photo that stays while you walk away.
 14. Finger count picks a favourite (hold up three fingers: favourite 3).
 15. Pane as a door: walk "through" it and the whole room takes the effect.
 16. Clap to cut: a clap is a hard cut in the recording.

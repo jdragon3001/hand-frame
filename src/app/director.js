@@ -27,7 +27,7 @@ export async function createDirector(canvas, store, hooks = {}) {
   const d = { engine, thumbs, stats, store, on(n, f) { (listeners.get(n) || listeners.set(n, new Set()).get(n)).add(f); return () => listeners.get(n).delete(f); }, emit };
 
   d.media = createMediaHub(engine, emit); d.audio = createAudio(); d.sfx = createSfx(); d.graph = createGraph(engine);
-  d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'tear') d.sfx.play('throw'); if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
+  d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'tear') d.sfx.play('throw'); if (k === 'stamp') { x.photo = !x.photo; d.sfx.play('grab'); } if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
 
   let current = null, source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, opened = 0, alive = true, med = 16;
   const lm = new Float32Array(126), handOn = [0, 0]; const slots = [null, null];

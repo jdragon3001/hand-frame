@@ -3,6 +3,7 @@
 //   twist  the frame rolls like a steering wheel: -1..1 into live.twist
 //   throw  both hands push at the camera: the pane flies off and stays
 //   tear   both hands on a hanging pane, jerked apart: two panes, one in each hand
+//   stamp  a quick pinch on a hanging pane: it freezes into a photo; again: it lives on
 //   grab   pinch on a hanging pane: move; second hand: size and turn; throw out of the picture or crush: gone
 const SHUT = 0.26, OPEN = 0.46, CALM = 0.45; // gap and travel, in hand sizes
 export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) {
@@ -45,7 +46,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
   };
   function tryGrab(h, t, d, A) { // both hands may close a moment apart, so this is asked again for a third of a second
     const s = H[h], o = H[1 - h], other = d.handOn[1 - h] > 0.6; const free = !other || o.gap < 0.4 || o.grab || d.live.presence < 0.3;
-    if (free) { const p = [...d.pins].reverse().find((x) => !x.leaving && inside(s.tip, x.shape.quad, A)); if (p) { s.grab = { pin: p, tip: [...s.tip], c: [...p.goal.center] }; s.tapOk = false; emit('grab', { pin: p, hand: h }); return true; } } return false;
+    if (free) { const p = [...d.pins].reverse().find((x) => !x.leaving && inside(s.tip, x.shape.quad, A)); if (p) { s.grab = { pin: p, tip: [...s.tip], c: [...p.goal.center], t }; s.tapOk = false; emit('grab', { pin: p, hand: h }); return true; } } return false;
   }
   function onShut(h, t, d, A) {
     if (tryGrab(h, t, d, A)) return; const s = H[h], o = H[1 - h], other = d.handOn[1 - h] > 0.6;
@@ -59,7 +60,7 @@ export function createGestures({ emit = () => {}, aspect = () => 16 / 9 } = {}) 
     if (s.tapOk && held < 0.34 && o.gap > 0.5 && moved < 0.8 && t - coolTap > 0.12) { coolTap = t; emit('tap', { hand: h, dir: h ? 1 : -1, x: s.tip[0], y: s.tip[1] }); } s.tapOk = false;
   }
   function release(s, t) {
-    const p = s.grab.pin; s.grab = null; p.held = false; if (H.some((x) => x.grab?.pin === p)) return; two = null; const a = s.hist.find((x) => t - x.t < 0.12), b = s.hist.at(-1); const v = a && b && b.t > a.t ? [0, 1].map((k) => (b.tip[k] - a.tip[k]) / (b.t - a.t)) : [0, 0]; const sp = Math.hypot(...v);
+    const p = s.grab.pin, quick = t - s.grab.t < 0.32 && Math.hypot(s.tip[0] - s.grab.tip[0], s.tip[1] - s.grab.tip[1]) < 0.6 * s.size && !two; if (quick) p.goal.center = [...s.grab.c]; s.grab = null; p.held = false; if (H.some((x) => x.grab?.pin === p)) return; two = null; if (quick) return emit('stamp', p); const a = s.hist.find((x) => t - x.t < 0.12), b = s.hist.at(-1); const v = a && b && b.t > a.t ? [0, 1].map((k) => (b.tip[k] - a.tip[k]) / (b.t - a.t)) : [0, 0]; const sp = Math.hypot(...v);
     p.goal.center = p.goal.center.map((c, k) => c + (sp > 0.25 ? v[k] * 0.28 : 0)); const [x, y] = p.goal.center; if (x < -0.08 || x > 1.08 || y < -0.1 || y > 1.1 || p.goal.scale < 0.22) emit('delete', p); else emit('drop', p);
   }
 }

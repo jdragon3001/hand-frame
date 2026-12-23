@@ -14,3 +14,5 @@
 - C12 added: the first screen with a busy, refused, missing and working camera. (lead)
 - Honey threads (slowmo) is cut: both judges of round 2 cut it, and after a full rework it still tangled on fast hands.
 - Infrared, aurora and bokeh are cut: judge round 3 (both judges cut infrared; aurora looked dirty; bokeh looked like a video-call background and taxi does it better).
+- Blind judging against the reference (three fresh judges a round, letters swapped): round 1 reference, ours, reference for attachment, colour, mood; round 2 lost all but one colour vote; round 3 colour 3 of 3 and mood 2 of 3 ours, attachment 1 of 3. What changed: hands always in front, one lamp colour, no pale rim, five bands with the photograph kept in them, thumbnails in a corner. A second close-up look for a missing hand was tried and measured: it found nothing the first look missed, so it is out.
+- A hand sliding out of the picture was sometimes read as the other hand. The filter now refuses a palm that flips from one picture to the next.
