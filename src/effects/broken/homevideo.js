@@ -1,4 +1,4 @@
-// A family tape that has been watched too often. Three steps: hold the picture (step printing), record it (luma sharp-ish, colour late), play it back faded.
+// A camcorder memory, not a damaged tape: warm, a little soft, real blacks, light that blooms, and the date burnt into the corner.
 import { TONE } from '../lib.js';
 // The camcorder's own 5x7 letters, one row per number, top first
 const FONT = { 0: [14, 17, 17, 17, 17, 17, 14], 1: [4, 12, 4, 4, 4, 4, 14], 2: [14, 17, 1, 6, 8, 16, 31], 3: [14, 17, 1, 6, 1, 17, 14], 4: [2, 6, 10, 18, 31, 2, 2], 5: [31, 16, 30, 1, 1, 17, 14], 6: [14, 16, 16, 30, 17, 17, 14], 7: [31, 1, 2, 4, 4, 8, 8], 8: [14, 17, 17, 14, 17, 17, 14], 9: [14, 17, 17, 15, 1, 1, 14], ':': [0, 4, 4, 0, 4, 4, 0],
@@ -8,44 +8,55 @@ const font = () => { const c = document.createElement('canvas'); c.width = KEYS.
 // today, in 1996. Bottom line first, each pushed to the right
 const stampText = (n = new Date()) => { const h = n.getHours(), a = `${'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'.split(' ')[n.getMonth()]} ${n.getDate()} 1996`, b = `${h < 12 ? 'AM' : 'PM'} ${h % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}`; return [a, b].flatMap((s) => [...s.padStart(COLS)].map((ch) => KEYS.indexOf(ch))); };
 
-export default { id: 'homevideo', name: 'Home video', blurb: 'Someone you miss, on a tape from 1996',
+// Where the letters go: the pane can be any four-sided shape, so walk in from the foot (or the top) until a line is wide enough. Units: 1/1080 of the stage height, along the hands.
+function layout(u) {
+  const c = Math.cos(-u.paneAngle), s = Math.sin(-u.paneAngle), q = [0, 1, 2, 3].map((i) => { const x = (u.quad[i * 2] - u.paneCenter[0]) * u.aspect * 1080, y = (u.quad[i * 2 + 1] - u.paneCenter[1]) * 1080; return [c * x - s * y, s * x + c * y]; });
+  const lo = Math.min(...q.map((p) => p[1])), hi = Math.max(...q.map((p) => p[1])), area = Math.abs(q.reduce((a, p, i) => { const n = q[(i + 1) % 4]; return a + p[0] * n[1] - n[0] * p[1]; }, 0)) / 2, S = Math.sqrt(area);
+  const span = (y) => { let a = 1e9, b = -1e9; q.forEach((p, i) => { const n = q[(i + 1) % 4]; if ((p[1] - y) * (n[1] - y) < 0) { const x = p[0] + (n[0] - p[0]) * (y - p[1]) / (n[1] - p[1]); a = Math.min(a, x); b = Math.max(b, x); } }); return [a, b]; };
+  const cell = Math.min(5.5, Math.max(1.9, S / 185)), m = Math.max(cell * 6, S * 0.045), W = COLS * 6 * cell, H = 17 * cell; let stamp = [0, 0], rec = [0, 0, 0];
+  for (let y = lo + m; y + H < lo + (hi - lo) * 0.62 && H < (hi - lo) * 0.22; y += 4) { const a = span(y), b = span(y + H), l = Math.max(a[0], b[0]), r = Math.min(a[1], b[1]); if (r - l > W + 2 * m) { stamp = [r - m - W, y]; break; } }
+  for (let y = hi - m - 7 * cell; y > lo + (hi - lo) * 0.6; y -= 4) { const a = span(y), b = span(y + 7 * cell), l = Math.max(a[0], b[0]), r = Math.min(a[1], b[1]); if (r - l > 62 * cell + 2 * m) { rec = [l + m, y, r - m]; break; } }
+  const w = (i, j) => Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]); return { whole: u.quad[0] === 0 && u.quad[1] === 0 && u.paneInv[0] === 1 ? 1 : 0, hud: [cell, S], stampAt: stamp, recAt: rec, boxy: Math.min(1, Math.max(0, (Math.min(w(3, 2) / (w(0, 1) + 1), w(0, 1) / (w(3, 2) + 1)) - 0.25) * 3)) };
+}
+
+export default { id: 'homevideo', name: 'Home video', blurb: 'Someone you miss, filmed on a camcorder in 1996', mips: true,
   params: {
-    years: { label: 'Years gone by', min: 0, max: 1, value: 0.22, twist: true }, warm: { label: 'Cold to warm', min: 0, max: 1, value: 0.85 },
-    linger: { label: 'Linger', min: 0, max: 1, value: 0.6 }, wear: { label: 'Tape wear', min: 0, max: 1, value: 0.4, music: 0.3 },
-    date: { label: 'Date', type: 'choice', options: ['Off', 'On'], value: 'Off' },
+    years: { label: 'Years gone by', min: 0, max: 1, value: 0.25, twist: true }, warm: { label: 'Cold to warm', min: 0, max: 1, value: 0.8 },
+    linger: { label: 'Linger', min: 0, max: 1, value: 0.5 }, glow: { label: 'Glow', min: 0, max: 1, value: 0.5, music: 0.35 },
+    date: { label: 'Date', type: 'choice', options: ['Off', 'On'], value: 'On' },
   },
-  textures: { font }, uniforms: [`float txt[${COLS * 2}]`, 'float take'],
-  // The held picture changes about 9 times a second, and each new one only half replaces the last: slow, smeared, already leaving
-  frame({ dt, state: s, values: v }) { s.wait = (s.wait ?? 0) - dt; const L = v.u_linger; let take = 0; if (s.wait <= 0 || L < 0.02) { take = 1 - 0.62 * L; s.wait = Math.max(0, s.wait + 0.18 * L); } if (!s.text || (s.age = (s.age || 0) + dt) > 1) { s.text = stampText(); s.age = 0; } return { take, txt: s.text }; },
+  textures: { font }, uniforms: [`float txt[${COLS * 2}]`, 'vec2 hud', 'vec2 stampAt', 'vec3 recAt', 'float boxy', 'float whole'],
+  frame({ dt, state: s, values: v }) { if (!s.text || (s.age = (s.age || 0) + dt) > 1) { s.text = stampText(); s.age = 0; } return { txt: s.text, ...layout(v) }; },
   common: TONE + `
 vec3 yiq(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));}
 vec3 unyiq(vec3 y){return vec3(y.x+.956*y.y+.621*y.z,y.x-.272*y.y-.647*y.z,y.x-1.106*y.y+1.703*y.z);}
-float stamp(vec2 uv){ vec2 g=vec2(${COLS * 6}.-((1.-uv.x)/px.x-84.)/5.5,(uv.y/px.y-80.)/5.5); if(g.x<0.||g.y<0.||g.x>=${COLS * 6}.||g.y>=20.)return 0.;
-  ivec2 c=ivec2(g/vec2(6.,10.)),q=ivec2(mod(g,vec2(6.,10.))); int k=int(txt[c.y*${COLS}+c.x]); return k<0||q.x>4||q.y>6?0.:texelFetch(font,ivec2(k*5+q.x,q.y),0).r; }`,
+// 0..1 over the picture: the pane, or the whole screen when it dresses the room (whole)
+vec2 sheet(vec2 uv){ return whole>.5?uv:paneUV(uv); }
+float glyph(vec2 q,int k){ if(k<0||q.x<0.||q.y<0.||q.x>=5.||q.y>=7.) return 0.; return texelFetch(font,ivec2(k*5+int(q.x),int(q.y)),0).r; }
+// everything the camcorder writes: the date, REC with its dot, the battery
+float marks(vec2 p){ float C=hud.x, o=0.; vec2 g=(p-stampAt)/C;
+  if(stampAt.x!=0.&&g.x>=0.&&g.y>=0.&&g.x<${COLS * 6}.&&g.y<20.){ ivec2 c=ivec2(g/vec2(6.,10.)); o=glyph(mod(g,vec2(6.,10.)),int(txt[c.y*${COLS}+c.x])); }
+  if(recAt.z!=0.){ g=(p-recAt.xy)/C; if(g.x>=9.&&g.x<27.){ float i=floor((g.x-9.)/6.); o=max(o,glyph(vec2(mod(g.x-9.,6.),g.y),i<1.?${KEYS.indexOf('R')}:i<2.?${KEYS.indexOf('E')}:${KEYS.indexOf('C')})); }
+    vec2 b=(p-vec2(recAt.z,recAt.y))/C+vec2(18.,0.); if(b.x>0.&&b.x<18.&&b.y>0.&&b.y<7.){ bool body=b.x<16., edge=b.x<1.||b.x>15.||b.y<1.||b.y>6.; float bar=mod(b.x-2.,4.); o=max(o,body?(edge?1.:(b.y>2.&&b.y<5.&&b.x>2.&&b.x<10.&&bar<3.)?1.:0.):(b.y>2.&&b.y<5.?1.:0.)); } }
+  return o; }`,
   passes: [
-    { name: 'held', scale: 0.5, format: 'rgba16f', persist: true, frag: `vec4 effect(vec2 uv){ vec3 n=lift(texture(src,uv).rgb); return vec4(frame==0?n:mix(texture(pass_held,uv).rgb,n,take),1.); }` },
-    { name: 'tape', scale: 0.5, format: 'rgba16f', mips: true, frag: `vec4 effect(vec2 uv){ float ln=floor(uv.y/px.y/2.25), tk=floor(time*30.); vec2 u=uv;
-      u.x+=px.x*((vnoise(vec2(ln*.03,time*1.3))-.5)*5.+(hash21(vec2(ln,tk))-.5)*1.3)*(.3+u_wear);
-      float at=fract(time*.055)*2.4-.2, cr=smoothstep(.035,.0,abs(uv.y-at))*u_wear; u.x+=cr*px.x*(vnoise(vec2(ln*.3,tk))-.4)*60.; // one crease climbs the picture for 8 s, then leaves it alone for 10
-      float hs=smoothstep(26.,8.,uv.y/px.y+vnoise(vec2(time*3.,2.))*5.)*u_date; u.x+=hs*px.x*(30.+45.*vnoise(vec2(ln*.6,tk))); // torn lines at the foot, where the heads change over
-      float Y=0.,W=0.; for(int i=-3;i<=3;i++){ float k=exp(-float(i*i)/4.); vec2 s=u+vec2(px.x*float(i)*2.2,0.); float y=yiq(texture(pass_held,s).rgb).x; if(u_date>.5){ y=mix(y,.04,.75*stamp(s+vec2(-4.,4.)*px)); y=mix(y,.98,stamp(s)); } Y+=k*y; W+=k; } Y/=W;
-      vec2 C=vec2(0); float w=0.; for(int i=0;i<11;i++){ float k=1.-float(i)/12.; C+=k*yiq(texture(pass_held,u-vec2(px.x*(float(i)*4.6-10.),-px.y*4.)).rgb).yz; w+=k; }
-      return vec4(Y,C/w,cr+hs*.6); }` },
-    { frag: `vec4 effect(vec2 uv){ float ln=floor(uv.y/px.y/2.25), tk=floor(time*24.), yr=u_years; vec4 t0=texture(pass_tape,uv);
-      float hunt=smoothstep(.60,.82,vnoise(vec2(time*.32,5.))); // the lens loses you, then finds you again
-      float l2=log2(max(px.y*float(textureSize(pass_tape,0).y),.5)); vec4 t=mix(t0,textureLod(pass_tape,uv,2.6+l2),hunt*.75*(1.-u_date*stamp(uv)));
-      vec4 far=(textureLod(pass_tape,uv+px*vec2(14.,10.),4.4+l2)+textureLod(pass_tape,uv+px*vec2(-14.,10.),4.4+l2)+textureLod(pass_tape,uv+px*vec2(0.,-16.),4.4+l2))/3.;
-      float Y=t.x+(t.x-texture(pass_tape,uv-vec2(px.x*6.,0.)).x)*.32*(1.-hunt); vec2 C=t.yz;
-      float glow=smoothstep(.42,.95,far.x); Y+=glow*(.10+.30*yr); Y=mix(Y,far.x,.05+.20*yr);
-      float ae=clamp(.48/max(textureLod(pass_tape,vec2(.5),20.).x,.05),.6,1.15); Y*=ae; C*=ae; // the camcorder sets its own exposure, so a bright room does not burn out
-      C=rot((vnoise(vec2(ln*.012,time*.5))-.5)*.35*u_wear)*C; C+=(vec2(vnoise(uv/px/vec2(46.,18.)+tk*3.1),vnoise(uv/px/vec2(46.,18.)-tk*2.3))-.5)*.045*(1.+u_wear);
-      C*=mix(1.05,.12,pow(yr,.8))*mix(.40,.66,u_warm);
-      Y=mix(Y,.5+(Y-.5)*.55+.12,yr*.85); // the contrast is what goes first
-      vec3 c=sat(unyiq(vec3(Y,C))), lo=mix(vec3(.030,.058,.112),vec3(.128,.086,.104),u_warm)*(1.+yr*.9), hi=mix(vec3(.60,.735,.86),vec3(1.06,.955,.79),u_warm); c=lo+c*(hi-lo);
-      float sun=smoothstep(.75,.0,length(paneUV(uv)-vec2(1.02+.08*sin(time*.23),.95))); c=1.-(1.-sat(c))*(1.-vec3(1.,.60,.32)*sun*.24*u_warm*u_warm*(1.-u_date)); // late light from one corner
-      float n=hash21(vec2(floor(uv.x/px.x/2.6),ln)+tk*vec2(1.7,3.1))-.5; c+=n*(.045+.07*u_wear)*(1.2-Y*.6); c+=t0.w*step(.62,hash21(vec2(floor(uv.x/px.x/11.),ln+tk)))*.28;
-      float dr=step(.9992-.0016*u_wear,hash21(vec2(ln,tk*1.3)))*smoothstep(.55,.75,vnoise(vec2(uv.x*7.,ln+tk))); c+=dr*.45;
-      c*=.955+.045*sin(uv.y/px.y*TAU/4.5); vec2 q=(uv-.5)*vec2(min(aspect,1.4),1.); c*=1.-.55*u_date*smoothstep(.34,1.0,length(q));
-      if(u_date>.5){ float s=0.; for(int i=-2;i<=2;i++)s+=stamp(uv+vec2(px.x*float(i)*1.6,0.))*.2; c=mix(c,vec3(.95,.97,.93),s*.8); }
+    // the camera sets its own exposure on the middle of the pane; moving light lags a little, never enough to lose a hand
+    { name: 'shot', scale: 0.5, format: 'rgba16f', persist: true, mips: true, frag: `vec4 effect(vec2 uv){ float avg=luma(textureLod(src,vec2(.5),20.).rgb)*.4+luma(textureLod(src,paneCenter,7.).rgb)*.6; float ex=clamp(.40/max(avg,.03),.75,3.4); vec3 all=textureLod(src,vec2(.5),20.).rgb+.01; vec3 c=texture(src,uv).rgb*ex*mix(vec3(1.),clamp(luma(all)/all,.6,1.7),.42); // half of a white balance, so a blue or green room still ends up warm
+      c=1.-exp(-c*1.35); c=c*1.22-.035; c=mix(c,c*c*(3.-2.*c),.55); c=max(c,0.);
+      return vec4(frame==0?c:mix(texture(pass_shot,uv).rgb,c,1.-exp(-dt*mix(90.,13.,u_linger))),1.); }` },
+    { frag: `vec4 effect(vec2 uv){ float yr=u_years, l2=log2(max(px.y*float(textureSize(pass_shot,0).y),.5)); vec2 u=uv;
+      float focus=smoothstep(.70,.86,vnoise(vec2(time*.27,5.)))*.8+yr*.7; // now and then the lens hunts
+      float Y=0.,W=0.; for(int i=-2;i<=2;i++){ float k=exp(-float(i*i)/2.6); Y+=k*yiq(textureLod(pass_shot,u+vec2(px.x*float(i)*1.7,0.),focus+l2).rgb).x; W+=k; } Y/=W;
+      float side=yiq(textureLod(pass_shot,u-vec2(px.x*7.,0.),1.+l2).rgb).x; Y+=(Y-side)*.16;
+      vec2 C=vec2(0); for(int i=0;i<4;i++) C+=yiq(textureLod(pass_shot,u-vec2(px.x*(float(i)*6.-5.),-px.y*2.),2.6+l2).rgb).yz*.25; // colour is softer than light and runs a little to the right
+      C*=mix(1.18,.30,yr)*mix(.80,1.,u_warm); vec3 c=max(unyiq(vec3(Y,C)),0.);
+      vec3 lamp=mix(vec3(.84,.97,1.16),vec3(1.13,.985,.83),u_warm); c*=mix(lamp,mix(vec3(.92,.98,1.05),vec3(1.12,.97,.72),u_warm),yr);
+      vec3 far=(textureLod(pass_shot,u+px*vec2(16.,11.),4.2+l2).rgb+textureLod(pass_shot,u+px*vec2(-16.,11.),4.2+l2).rgb+textureLod(pass_shot,u+px*vec2(0.,-18.),4.2+l2).rgb)/3.; float hot=smoothstep(.45,1.,luma(far));
+      vec3 tint=mix(vec3(.62,.82,1.),vec3(1.,.70,.38),u_warm); c=1.-(1.-sat(c))*(1.-tint*hot*(.16+.42*u_glow)*(1.+.5*yr)); // highlights blow out warm
+      float sun=smoothstep(.80,.0,length(sheet(uv)-vec2(.98+.08*sin(time*.23),.98))); c=1.-(1.-c)*(1.-tint*sun*(.20+.18*yr)*u_warm);
+      c=mix(c,vec3(1.,.975,.90)*luma(c)*1.05,smoothstep(.80,1.,luma(c))*.6); c+=(vnoise(uv/px/vec2(2.6,1.9)+floor(time*18.)*vec2(17.,31.))-.5)*.028;
+      vec2 q=(sheet(uv)-.5)*2.; vec2 a=vec2(max(paneAspect,.4),1.); vec2 k=abs(q)*a-a+.20; float box=length(max(k,0.))+min(max(k.x,k.y),0.)-.20; float far_=dot(q,q); c*=1.-.30*smoothstep(.5,2.,far_); c*=mix(1.,smoothstep(.012,-.035,box),boxy);
+      if(u_date>.5){ vec2 p=rot(-paneAngle)*(sq(uv)-sq(paneCenter))*1080.; float S=hud.x, on=marks(p), sh=marks(p+vec2(-.7,.7)*S); c*=1.-.62*sh; c=mix(c,vec3(.97,.965,.90),on*.94);
+        if(recAt.z!=0.){ float d=length(p-recAt.xy-vec2(3.2,3.5)*S)/S; float blink=smoothstep(-.2,.2,sin(time*PI)); c=mix(c,vec3(.93,.07,.05),smoothstep(3.3,2.8,d)*blink); c+=vec3(.5,.03,.02)*exp(-d*d*.09)*blink*.5; } }
       return vec4(sat(c),1.); }` },
   ] };
