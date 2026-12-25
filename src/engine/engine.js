@@ -7,6 +7,9 @@ import { Resources } from './resources.js';
 import { Skeleton } from './overlay.js';
 
 const IO = '\nin vec2 v_uv; out vec4 fragColor;\n';
+// The last step, over everything: what is bright glows into what is dark, as through a camera lens.
+const LENS_FS = PRELUDE + `uniform float bloom;` + IO + `void main(){ vec3 c=texture(src,v_uv).rgb, b=vec3(0.); for(int l=2;l<7;l++){ float r=exp2(float(l))*.8; vec2 e=r*px*1.; vec3 s=vec3(0.); for(int k=0;k<4;k++){ float a=float(k)*1.5708+float(l); s+=textureLod(src,v_uv+e*vec2(cos(a),sin(a)),float(l)).rgb; } s*=.25; s=max(s-.07,0.); b+=s*s*(l<4?.5:.8); }
+  b*=bloom*(1.-.65*smoothstep(.15,.8,luma(c))); c=1.-(1.-c)*(1.-min(b,.92)); float g=hash21(gl_FragCoord.xy+floor(time*24.)*17.)-.5; fragColor=vec4(c+g/160.,1.); }`;
 const BLIT_FS = `#version 300 es
 precision highp float; uniform sampler2D src; in vec2 v_uv; out vec4 o; void main(){ o=vec4(texture(src,v_uv).rgb,1.); }`;
 // the room outside: dim, soft, less colour, a coloured light, a gentle vignette
@@ -20,19 +23,23 @@ const GRADE_FS = PRELUDE + `uniform float gDim,gBlur,gMono,gTint,gVignette,gLift
   l=mix(l,(l*1.7+y*.12)*(lampC*1.25*la+cool*lb),tint); l*=1.-gVignette*smoothstep(.25,.95,length(q));
   float avg=luma(toLin(textureLod(src,vec2(.5),12.).rgb)), keep=pow(1.-gDim,1.6); // a bright room goes down further, so the pane is always the brightest thing
   l*=keep*mix(1.,min(1.,.024/max(avg*keep,1e-3)),deep);
-  l*=mix(1.,mix(.24,2.,smoothstep(.45,.95,texture(person,v_uv).r)),gLift*deep); l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); // true blacks, and white walls that do not compete
+  float who=0.; if(gLift*deep>.01){ for(int i=0;i<16;i++){ float r=sqrt((float(i)+.5)/16.)*.085, w=float(i)*2.39996; who+=texture(person,v_uv+vec2(cos(w)/aspect,sin(w))*r).r; } who/=16.; } l*=mix(1.,mix(.3,1.45,smoothstep(.1,.95,who)),gLift*deep); /* wide and soft: the finder is a few pictures behind you, and a crisp outline would trail like a ghost */ l=mix(l,max(l-.0022,0.)/(1.+3.5*l),deep); l=mix(l,l*mix(.35,1.25,smoothstep(.002,.05,luma(l))),deep*.8); // true blacks, and white walls that do not compete
   fragColor=vec4(toSrgb(l),1.); }`;
 // the pane is a lamp: its mean colour, taken all over it and smoothed over a fifth of a second, falls on what is near
 const SPILL_FS = PRELUDE + `uniform sampler2D prev; uniform float seen;` + IO + `void main(){ vec3 s=vec3(0.); for(int y=0;y<6;y++)for(int x=0;x<8;x++){ vec2 k=(vec2(x,y)+.5)/vec2(8.,6.); s+=toLin(texture(src,mix(mix(quad[3],quad[2],k.x),mix(quad[0],quad[1],k.x),k.y)).rgb); } fragColor=vec4(mix(s/48.,texelFetch(prev,ivec2(0),0).rgb,seen),1.); }`;
 const PHOTO_FS = PRELUDE + `uniform mat3 back; uniform float flash,wide;` + IO + `void main(){ vec3 q=back*vec3(paneUV(v_uv),1.); vec3 c=texture(src,q.xy/q.z/vec2(wide,1.)).rgb; fragColor=vec4(mix(c,vec3(1.),flash),1.); }`; // a frozen pane: the picture it had, wherever it hangs now
-const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB, spill; uniform float presence, t, edge, edgeGlow, front, inverted, handLight; uniform vec3 edgeColor;
+const COMP_FS = (trans) => PRELUDE + `uniform sampler2D scene, picA, picB, spill; uniform float presence, t, edge, edgeGlow, front, inverted, handLight, glass; uniform vec3 edgeColor;
 vec3 A(vec2 uv){return texture(picA,uv).rgb;} vec3 B(vec2 uv){return texture(picB,uv).rgb;}
 ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(uv),smoothstep(0.,1.,t)),1.); }'}
 ` + IO + `void main(){
   vec3 bg=texture(scene,v_uv).rgb; float d=quadSDF(v_uv); float a=1.-smoothstep(-.75,.75,d); if(inverted>.5)a=1.-a;
   vec3 c=bg; float show=presence;
-  if(a>0.){ vec4 k=t>=1.?vec4(B(v_uv),1.):transition(v_uv,paneUV(v_uv),t); c=mix(c,k.rgb,a*show*k.a); }
-  if(inverted<.5&&d>0.){ vec3 lamp=texelFetch(spill,ivec2(0),0).rgb; c=toSrgb(toLin(c)+toLin(texture(cam,v_uv).rgb)*lamp*(1.2*exp(-d/70.)+.8*exp(-d/280.))*handLight*show); }
+  float G=inverted>.5?0.:glass*smoothstep(8.,70.,min(length((quad[0]-quad[2])/px),length((quad[1]-quad[3])/px))); vec2 nrm=vec2(quadSDF(v_uv+vec2(px.x*2.,0.))-d,quadSDF(v_uv+vec2(0.,px.y*2.))-d); nrm/=max(length(nrm),1e-4); // the pane is a slab of glass: a cut edge bends and splits what lies behind it, catches light, and shines into the air around it
+  if(a>0.){ float bv=G*smoothstep(15.,0.,-d), far=bv*bv*34.; vec2 u=v_uv-nrm*px*far; vec4 k; if(t>=1.){ k=vec4(B(u),1.); if(far>.5){ k.r=B(u-nrm*px*far*.35).r; k.b=B(u+nrm*px*far*.35).b; } } else k=transition(u,paneUV(u),t);
+    vec2 L=vec2(sin(paneAngle*1.4-.7+(paneCenter.x-.5)*2.4),cos(paneAngle*1.4-.7+(paneCenter.x-.5)*2.4)); float catchL=pow(max(dot(nrm,L),0.),4.)+.45*pow(max(-dot(nrm,L),0.),6.); float rim=smoothstep(7.,2.,-d)*smoothstep(-.5,1.2,-d);
+    vec2 pu=paneUV(v_uv); float w=pu.x+pu.y*.45-(.5+paneAngle*1.6+(paneCenter.x-.5)*2.2); float sheen=(exp(-w*w*90.)+.6*exp(-(w-.17)*(w-.17)*900.))*.075;
+    k.rgb+=G*(vec3(1.,.98,.95)*(catchL*rim*.95+sheen*smoothstep(.0,.25,pu.y))+k.rgb*rim*.55); c=mix(c,k.rgb,a*show*k.a); }
+  if(inverted<.5&&d>0.){ vec3 lamp=texelFetch(spill,ivec2(0),0).rgb; c=toSrgb(toLin(c)+toLin(texture(cam,v_uv).rgb)*lamp*(1.2*exp(-d/70.)+.8*exp(-d/280.)+G*.7*exp(-d/420.))*handLight*show*(1.+G)+lamp/max(max(lamp.r,max(lamp.g,lamp.b)),.15)*G*show*(.16*exp(-d/5.)+.05*exp(-d/26.))); }
   float line=exp(-abs(d)*abs(d)/(edge*edge+.01))*step(.01,edge), glow=exp(-max(abs(d),0.)/18.)*edgeGlow; c+=edgeColor*(line+glow)*show;
   float slim=min(length((quad[0]-quad[3])/px),length((quad[1]-quad[2])/px)), near=clamp(slim*.1,4.,13.); float tip=1e5; for(int i=0;i<4;i++) tip=min(tip,length((v_uv-quad[i])/px)); float h=texture(hand,v_uv).r*front*mix(1.,smoothstep(near*.3,near,tip),step(d,1.)); /* the corners reach the very tips */ if(h>.004&&d<=1.&&inverted<.5) for(int k=0;k<2;k++){ // a palm that only nibbles the side edge is left out, so the edge runs straight from tip to tip; a finger that truly crosses still shows in front
     vec2 A0=quad[k==0?0:1]/px, A1=quad[k==0?3:2]/px, e=A1-A0; float len=max(length(e),1.); vec2 mid=(quad[0]+quad[1]+quad[2]+quad[3])/px*.25, n=vec2(-e.y,e.x)/len; float w=dot(mid-A0,n); if(w<0.){n=-n;w=-w;}
@@ -42,7 +49,7 @@ ${trans || 'vec4 transition(vec2 uv, vec2 p, float t){ return vec4(mix(A(uv),B(u
 export class Engine {
   constructor(canvas, { w = 1920, h = 1080, effects, transitions = new Map(), handMask = null }) {
     canvas.width = w; canvas.height = h; this.canvas = canvas; this.gl = createGL(canvas); this.effects = effects; this.transitions = transitions;
-    this.pBlit = new Program(this.gl, FULL_VS, BLIT_FS, 'blit'); this.pBlit.finish();
+    this.pBlit = new Program(this.gl, FULL_VS, BLIT_FS, 'blit'); this.pBlit.finish(); this.pLens = new Program(this.gl, FULL_VS, LENS_FS, 'lens');
     this.pGrade = new Program(this.gl, FULL_VS, GRADE_FS, 'grade'); this.pSpill = new Program(this.gl, FULL_VS, SPILL_FS, 'pane light'); this.spills = new Map(); this.pPhoto = new Program(this.gl, FULL_VS, PHOTO_FS, 'photo'); this.stills = new Map();
     this.comp = new Map(); this.stacks = new Map(); this.skeleton = new Skeleton(this.gl); this.makeHandMask = handMask; this.frameNo = 0;
     this.resize(w, h);
@@ -110,7 +117,7 @@ export class Engine {
     };
     const needs = new Set(['hand']);
     for (const p of f.panes) { this.needsOf(p.look, needs); if (p.prevLook) this.needsOf(p.prevLook, needs); }
-    this.needsOf(f.outside.look, needs); if ((f.outside.grade?.lift ?? 0) > .01) needs.add('person'); f.extraNeeds?.forEach((n) => needs.add(n)); this.needs = needs;
+    this.needsOf(f.outside.look, needs); this.sharpMaps = new Set(needs); if ((f.outside.grade?.lift ?? 0) > .01) needs.add('person'); f.extraNeeds?.forEach((n) => needs.add(n)); this.needs = needs;
     if (f.camera) r.setCamera(f.camera.src, f.camera.w, f.camera.h, f.camera.mirror !== false, f.camera.gain || 1);
     if (this.handMask && (f.camera || f.moved) && (f.handOn[0] || f.handOn[1])) r.hand = this.handMask.render({ cam: r.cam.tex, lm: f.lm, handOn: f.handOn, aspect: this.aspect, w: this.w, h: this.h }) || r.black;
     else if (!(f.handOn[0] || f.handOn[1])) r.hand = r.black;
@@ -134,13 +141,14 @@ export class Engine {
       const prog = this.compProgram(tr ? p.transition : ''); if (!prog.use()) continue;
       let sp = this.spills.get(p.key); const fresh = !sp; if (!sp) this.spills.set(p.key, sp = new PingPong(this.gl, 1, 1, { format: 'rgba16f' }));
       if (this.pSpill.use()) { sp.write.bind(); this.pSpill.set({ ...u, src: B, prev: sp.read, seen: fresh ? 0 : Math.exp(-f.dt / 0.2) }).draw(); sp.swap(); } prog.use(); this.scene.write.bind();
-      prog.set({ ...u, spill: sp.read, scene: this.scene.read, picA: A, picB: B, t: tr ? p.t : 1, presence: p.presence, edge: f.edge?.width ?? 0, edgeGlow: f.edge?.glow ?? 0, edgeColor: f.edge?.color || [1, 1, 1], front: p.front ?? 1, inverted: f.inverted ? 1 : 0, handLight: f.handLight ?? 0.35 }).draw();
+      prog.set({ ...u, glass: f.glass ?? 0.7, spill: sp.read, scene: this.scene.read, picA: A, picB: B, t: tr ? p.t : 1, presence: p.presence, edge: f.edge?.width ?? 0, edgeGlow: f.edge?.glow ?? 0, edgeColor: f.edge?.color || [1, 1, 1], front: p.front ?? 1, inverted: f.inverted ? 1 : 0, handLight: f.handLight ?? 0.35 }).draw();
       this.scene.swap();
     }
     if (f.skeleton) { this.scene.read.bind(); this.skeleton.draw(uni, f.skeleton); }
     f.overlay?.(this, ctx, this.scene);
     f.beforePresent?.(this, ctx);
-    this.blit(this.scene.read, null);
+    if (!(f.bloom > 0.01) || !this.pLens.ready) return this.blit(this.scene.read, null);
+    this.blit(this.scene.read, this.tmp); this.tmp.mipmap(); this.pLens.use(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.w, this.h); this.pLens.set({ ...uni, src: this.tmp, bloom: f.bloom }).draw();
   }
   /** Shader errors of everything in use, for the interface and tests. */
   errors() { return [...this.stacks.values()].flat().map((e) => e.layer.error).concat([...this.comp.values()].map((p) => p.error), [this.pGrade.error, this.skeleton.p.error]).filter(Boolean); }

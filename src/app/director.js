@@ -58,7 +58,8 @@ export async function createDirector(canvas, store, hooks = {}) {
         m.api = await make({ onMask: (x) => engine.res.setRaw(kind, x.data, x.w, x.h), onDepth: (x) => engine.res.setRaw(kind, x.data, x.w, x.h) }); m.state = 'on'; } catch (e) { m.state = 'failed'; console.warn(kind, e); emit('problem', { kind, message: kind === 'person' ? 'Finding you in the picture did not load; those effects use the whole frame.' : 'Depth did not load; those effects use brightness.' }); }
       emit('loading', { kind, on: false }); return;
     }
-    if (m.state === 'on' && !m.api.busy) { const c = vf.clone(); if (m.api.send(c, t) === false) c.close(); }
+    if (m.state === 'on' && !m.api.busy && (t - m.sent > (engine.sharpMaps?.has(kind) ? 0 : 0.12) || !(m.sent <= t))) { m.sent = t; // only light needs it: eight a second will do, and the hands get the rest
+      const c = vf.clone(); if (m.api.send(c, t) === false) c.close(); }
   }
 
   // ---- hands to pane
@@ -108,7 +109,7 @@ export async function createDirector(canvas, store, hooks = {}) {
   d.step = (now) => {
     const dt = clamp((now - last) / 1000, 0.001, 0.1); last = now; const S = store.get(); let cam = null, moved = false;
     if (S.stage && (SIZES[S.stage][0] !== engine.w)) { engine.resize(...SIZES[S.stage]); thumbs.dispose(); for (const m of Object.values(maps)) m.api?.reset?.(); }
-    const deadline = clamp(med * 1.6, 18, 45);
+    const deadline = clamp(med * 1.6, 18, 60);
     if (ready) { cam = ready; ready = null; }
     else if (pending?.vf && performance.now() - pending.at > deadline) { cam = { ...pending }; pending.vf = null; stats.late++; }
     if (cam) { shown?.vf?.close(); shown = cam; }
@@ -126,7 +127,7 @@ export async function createDirector(canvas, store, hooks = {}) {
     engine.frame({
       now: a, dt, camera: cam?.vf ? { src: cam.vf, w: cam.vf.displayWidth, h: cam.vf.displayHeight, mirror: S.mirror } : null, moved, lm, handOn,
       panes: [...pins, live], outside: { look: S.outside, grade: { ...g, color } }, inverted: S.inverted, edge: { ...S.edge, color: rgb(S.edge.color) },
-      skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: S.sound ? heard : null, mediaUniforms: d.media.uniforms, handLight: S.handLight, extraNeeds: extra,
+      skeleton: S.skeleton.on ? { ...S.skeleton, alpha: 1 } : null, audio: S.sound ? heard : null, mediaUniforms: d.media.uniforms, handLight: S.handLight, glass: S.glass, bloom: S.bloom, extraNeeds: extra,
       overlay: (e, ctx, scene) => { d.graph.draw(ctx, scene, { on: S.graph, accent: rgb(S.skeleton.dot), raise: d.controlsUp ? (engine.aspect > 1 ? 215 : 260) : 0, pane: live.presence > 0.3 ? live.shape.quad : null }); hooks.overlay?.(e, ctx, scene); }, beforePresent: (e, ctx) => thumbs.draw(ctx),
     });
     const t1 = performance.now(); hooks.afterDraw?.(now, d);

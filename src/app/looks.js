@@ -19,7 +19,9 @@ const COMBOS = {
 };
 export const combos = () => Object.entries(COMBOS).filter(([, c]) => c.layers.every(([id]) => effects.has(id))).map(([id, c]) => ({ id, name: c.name, layers: c.layers.map(([i, p, e]) => layer(i, p, e)), ...(c.room ? { room: { ...c.room, layers: (c.room.layers || []).filter(([i]) => effects.has(i)).map(([i, p]) => layer(i, p)) } } : {}) }));
 const ORDER = ['colour', 'drawn', 'broken', 'optical', 'time', 'body', 'worlds'];
-export const effectIds = () => [...effects.values()].filter((e) => !e.media && !e.hidden).sort((a, b) => ORDER.indexOf(a.family) - ORDER.indexOf(b.family)).map((e) => e.id);
+const FIRST = ['contour', 'ember', 'wormhole', 'smoke', 'hologram', 'stardust', 'orb', 'thermal', 'liquidglass', 'stainedglass', 'shatter', 'jellyfish', 'halftone', 'particles']; // the strongest and most different ones stand in front
+const rank = (e) => (FIRST.includes(e.id) ? FIRST.indexOf(e.id) - 99 : ORDER.indexOf(e.family));
+export const effectIds = () => [...effects.values()].filter((e) => !e.media && !e.hidden).sort((a, b) => rank(a) - rank(b)).map((e) => e.id);
 export function clean(look) { // drops layers whose effect no longer exists
   const tidy = (list) => (Array.isArray(list) ? list : []).filter((l) => l && effects.has(l.id)).map((l) => ({ ...layer(l.id), ...(typeof l.uid === 'string' ? { uid: l.uid } : {}), on: l.on !== false, mix: Number.isFinite(l.mix) ? l.mix : 1, params: tame(defaults(effects.get(l.id)), l.params) }));
   if (!look || typeof look !== 'object') return null; const layers = tidy(look.layers); if (!layers.length) return null; const r = look.room, part = (d, v) => { const t = tame(d, v); return Object.fromEntries(Object.keys(d).filter((k) => v && typeof v === 'object' && k in v).map((k) => [k, t[k]])); };

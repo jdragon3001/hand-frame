@@ -1,0 +1,12 @@
+// A tunnel of light opens behind you and rushes past; it turns with the pane and its colours light your edge.
+import { soft, TONE } from '../lib.js';
+export default { id: 'wormhole', name: 'Wormhole', blurb: 'A tunnel of light opens behind you', needs: ['person'], common: TONE + `
+vec3 hue2(float x){ vec3 c=.5+.5*cos(TAU*(x*.42+vec3(.02,.42,.80)+u_hue)); return c*c*1.25; }
+vec3 tunnel(vec2 p){ float r=length(p)+1e-4, a=atan(p.y,p.x), z=.32/r; float bend=.35*sin(z*.35+time*.4); vec3 c=vec3(0.); for(int j=0;j<3;j++){ float f=float(j), zz=z*(1.+f*.35)+time*(1.1+2.2*u_rush)*(1.+f*.3), an=(a+bend+zz*(.16+.05*f)+f*2.1)/TAU; float n=16.+f*13., id=floor(an*n), x=abs(fract(an*n)-.5); float h=hash11(id*1.31+f*37.); float dash=smoothstep(.25,.95,sin(zz*(1.3+h*2.4)+h*50.)*.5+.5); float w=min(.5*fwidth(p.x*1.)/r*n/TAU,.35); c+=hue2(h*.6+z*.04+f*.2)*dash*(smoothstep(.17+w,.03,x)*1.1+exp(-x*7.)*.18)*step(.22,h)*1.5; float ring=abs(fract(zz*.42)-.5); c+=hue2(floor(zz*.42)*.17)*exp(-ring*26.)*.32/(1.+f*2.); }
+  float fog=smoothstep(.015,.30,r); return c*fog*(.65+.9*smoothstep(.1,.9,r))+hue2(.1)*.42*exp(-r*9.)+vec3(1.)*.65*exp(-r*r*520.); }`,
+  params: { hue: { label: 'Colour', min: 0, max: 1, value: 0, twist: true, wrap: true }, rush: { label: 'Rush', min: 0, max: 1, value: 0.35, music: 0.5 } },
+  passes: [...soft(8), { name: 'far', scale: 0.0625, format: 'rgba16f', frag: `vec4 effect(vec2 uv){ return vec4(tunnel(sq(uv)-sq(mix(vec2(.5,.56),paneCenter,.55))),1.); }` },
+    { frag: `vec4 effect(vec2 uv){ vec2 p=sq(uv)-sq(mix(vec2(.5,.56),paneCenter,.55)); p=rot(-paneAngle*.6)*p; float m=smoothstep(.3,.7,texture(person,uv).r); vec3 w=tunnel(p); float l0=lift(luma(texture(src,uv).rgb)), s=lift(luma(texture(pass_soft,uv).rgb)); float l=sat(l0+(l0-s)*.7); l=l*l*(3.-2.*l);
+      vec2 e=px*13.; vec2 n=vec2(texture(person,uv-vec2(e.x,0.)).r-texture(person,uv+vec2(e.x,0.)).r,texture(person,uv-vec2(0.,e.y)).r-texture(person,uv+vec2(0.,e.y)).r); float rim=sat(length(n))*m; vec3 lamp=vec3(0.); for(int j=0;j<6;j++){ float a=float(j)*1.047; lamp+=texture(pass_far,uv+n*.10+px*110.*vec2(cos(a),sin(a))).rgb; } lamp/=6.;
+      vec2 sg=vec2(lum(uv+px*vec2(6.,0.))-lum(uv-px*vec2(6.,0.)),lum(uv+px*vec2(0.,6.))-lum(uv-px*vec2(0.,6.))); float side=sat(.5+dot(normalize(vec3(-sg*9.,1.)),normalize(vec3(-p,.35)))*.5);
+      vec3 me=l*(vec3(.20,.20,.34)+lamp*1.7*side+hue2(.1)*.22)+rim*(lamp*1.6+hue2(.2)*.5); vec3 c=mix(w,me,m); return vec4(sat(1.-exp(-c*1.45)),1.); }` }] };

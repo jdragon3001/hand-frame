@@ -13,7 +13,7 @@ export const START = {
   transition: 'any', transitionTime: 0.35,
   auto: { on: false, every: 1.2 },
   gestures: true, sound: true, music: null,
-  stage: 'wide', mirror: true, handLight: 0.35, camera: null,
+  stage: 'wide', mirror: true, handLight: 0.35, glass: 0.7, bloom: 0.6, camera: null,
 };
 const merge = (a, b) => { const o = Array.isArray(a) ? [...(b ?? a)] : { ...a }; if (!Array.isArray(a)) for (const k in b) o[k] = a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && b[k] && typeof b[k] === 'object' ? merge(a[k], b[k]) : b[k]; return o; };
 // Whatever a file or old saved settings hold, the shape stays that of START: a wrong kind of value becomes the standard one.

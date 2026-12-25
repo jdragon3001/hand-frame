@@ -1,0 +1,13 @@
+// You as a projection: thin sweeping lines of light, a bright outline, a slipping signal and the beam that throws you.
+import { soft, TONE } from '../lib.js';
+export default { id: 'hologram', name: 'Hologram', blurb: 'You, projected in light, with a signal that slips', needs: ['person'], common: TONE,
+  params: { slip: { label: 'Slip', min: 0, max: 1, value: 0.35, twist: true, music: 0.5 }, tone: { label: 'Light', type: 'color', value: '#38c8ff' } },
+  passes: [...soft(6), { name: 'rx', scale: 0.25, format: 'rgba16f', frag: `vec4 effect(vec2 uv){ float s=0.,w=0.; for(int i=-7;i<=7;i++){ float f=float(i),k=exp(-f*f/18.); s+=k*texture(person,uv+vec2(f*3.*px.x,0.)).r; w+=k; } return vec4(s/w); }` }, { name: 'round', scale: 0.25, format: 'rgba16f', frag: `vec4 effect(vec2 uv){ float s=0.,w=0.; for(int i=-7;i<=7;i++){ float f=float(i),k=exp(-f*f/18.); s+=k*texture(pass_rx,uv+vec2(0.,f*3.*px.y)).r; w+=k; } return vec4(s/w); }` },
+    { frag: `float fig(vec2 u){ return smoothstep(.32,.68,texture(person,u).r); } float tone(vec2 u){ float l=lift(luma(texture(src,u).rgb)), s=lift(luma(texture(pass_soft,u).rgb)); return sat(l+(l-s)*1.4); }
+      vec4 effect(vec2 uv){ float tk=floor(time*11.); float band=floor(uv.y*26.+tk*3.); float on=step(1.-.22*u_slip,hash21(vec2(band,tk)))*step(.45,vnoise(vec2(time*1.7,3.))); vec2 u=uv+vec2((hash21(vec2(band,tk+4.))-.5)*.10*on*(.3+u_slip),0.); u.x+=sin(uv.y*50.+time*7.)*px.x*1.6*u_slip;
+      float ca=px.x*(2.+16.*u_slip*on+3.*u_slip); vec3 f=vec3(fig(u-vec2(ca,0.)),fig(u),fig(u+vec2(ca,0.))), t=vec3(tone(u-vec2(ca,0.)),tone(u),tone(u+vec2(ca,0.)));
+      float rd=texture(pass_round,u).r, rim=pow(sat(1.-(rd-.35)/.6),1.6); vec2 g=sobel(u,2.2); float line=smoothstep(.05,.26,length(g)/(.12+luma(texture(pass_soft,u).rgb)));
+      float y=uv.y/px.y; float scan=.62+.38*sin(y*TAU/5.); float sweep=exp(-pow(fract(uv.y*.8+time*.22)-.5,2.)*700.); vec3 dark=u_tone*u_tone;
+      t=smoothstep(.12,.95,t); vec3 body=(t*t*1.7*mix(dark,u_tone,t)+rim*u_tone*1.3+line*mix(u_tone,vec3(1.),.45)*.55+pow(t,vec3(4.))*vec3(1.1))*f; body*=scan*(.86+.14*sin(time*47.)*sin(time*13.))*(1.+sweep*1.5); body*=.8+.35*hash21(vec2(floor(y/2.5),tk));
+      vec2 q=sq(uv); vec2 s=vec2(paneCenter.x*aspect,-.12); vec2 v=q-s; float an=atan(v.x,v.y), beam=smoothstep(.75,.0,abs(an))*(.55+.45*vnoise(vec2(an*26.,time*.5)))*exp(-length(v)*1.5); float dust=0.; vec2 dg=q*42.+vec2(time*.25,-time*.6); vec2 di=floor(dg); dust=smoothstep(.12,.0,length(fract(dg)-.2-.6*hash22(di)))*step(.94,hash21(di));
+      vec3 c=vec3(.004,.010,.020)+dark*(beam*.75+.06*f.g)+u_tone*dust*(.25+beam)+dark*.35*smoothstep(.02,.4,rd)*(1.-f.g)+body; return vec4(sat(1.-exp(-c*1.5)),1.); }` }] };
