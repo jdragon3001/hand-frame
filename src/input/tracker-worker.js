@@ -7,8 +7,8 @@ const err = console.error.bind(console); console.error = (...a) => /^INFO:/.test
 let last = 0, on = 'GPU', seen = 0, again = 0; const kits = {}, took = { GPU: [], CPU: [] }, mid = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
 /** The graphics chip is faster on a free Mac, the processor on a busy one. When it gets slow, both are timed on real hands and the faster one stays. */
 function choose(ms) {
-  if (!kits.GPU || !kits.CPU) return; const now = performance.now(), other = on === 'GPU' ? 'CPU' : 'GPU'; if (++seen > 4) { took[on].push(ms); if (took[on].length > 24) took[on].shift(); } // the first few after a change search the whole picture again
-  if (took[on].length < 24) return;
+  if (!kits.GPU || !kits.CPU) return; const now = performance.now(), other = on === 'GPU' ? 'CPU' : 'GPU'; if (++seen > (ms > 70 ? 2 : 4)) { took[on].push(ms); if (took[on].length > 24) took[on].shift(); } // the first few after a change search the whole picture again
+  if (took[on].length < (mid(took[on]) > 70 ? 6 : 24)) return; // at 300 ms an answer, 24 of them would be seven bad seconds
   if (took[other].length) { const better = mid(took[other]) < mid(took[on]) * .9; took[other] = []; again = now + 20000; if (better) { on = other; took[on] = []; seen = 0; } return; }
   if (now > again && mid(took[on]) > 24) { on = other; took[on] = []; seen = 0; }
 }

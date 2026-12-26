@@ -5,7 +5,7 @@ import { camToStage } from '../engine/resources.js';
 import { createHandMask } from '../engine/handmask.js';
 import { effects } from '../effects/index.js';
 import { transitions } from '../transitions/index.js';
-import { createTracker } from '../input/tracker.js';
+import { createTracker, createFollow } from '../input/tracker.js';
 import { HandFilter } from '../input/filter.js';
 import { openCamera, openClip } from './source.js';
 import { createThumbs } from './thumbs.js';
@@ -29,7 +29,7 @@ export async function createDirector(canvas, store, hooks = {}) {
   d.media = createMediaHub(engine, emit); d.audio = createAudio(); d.sfx = createSfx(); d.graph = createGraph(engine);
   d.gestures = createGestures({ aspect: () => engine.aspect, emit: (k, x) => { if (k === 'throw') { d.sfx.play('throw'); setTimeout(() => d.sfx.play('land'), 330); } if (k === 'grab') d.sfx.play('grab'); if (k === 'tear') d.sfx.play('throw'); if (k === 'stamp') { x.photo = !x.photo; d.sfx.play('grab'); } if (k === 'delete') { d.unpin(x); d.sfx.play('delete'); } emit('gesture', { kind: k, x }); } });
 
-  let current = null, source = null, tracker = null, filter = null, pending = null, waiting = null, ready = null, shown = null, id = 0, opened = 0, alive = true, med = 16;
+  let last = performance.now(), current = null, source = null, tracker = null, follow = null, filter = null, pending = [], ready = null, shown = null, id = 0, opened = 0, alive = true, med = 6;
   const lm = new Float32Array(126), handOn = [0, 0]; const slots = [null, null];
   const live = { key: 'live', shape: new PaneShape(), presence: 0, look: null, prevLook: null, t: 1, transition: '', twist: null, hold: false };
   const pins = []; d.live = live; d.pins = pins; d.slots = slots; d.lm = lm; d.handOn = handOn;
@@ -37,19 +37,18 @@ export async function createDirector(canvas, store, hooks = {}) {
 
   // ---- camera frames
   function onFrame(vf, at) {
-    if (!alive) return vf.close(); stats.dropped += waiting ? 1 : 0; waiting?.vf.close(); waiting = { vf, at, t: at / 1000, id: ++id }; pushToTracker(); count.cam++;
+    if (!alive) return vf.close(); count.cam++; const p = { vf, at, t: at / 1000, id: ++id };
+    if (!tracker) { ready?.vf?.close(); ready = p; return; } // still loading: show the picture at once
+    p.sent = performance.now(); follow.send(vf.clone(), p.t, p.id); pending.push(p); if (pending.length > 6) { pending.shift().vf?.close(); stats.dropped++; }
+    if (!tracker.busy) { const c = vf.clone(); if (!tracker.send(c, p.t, p.id)) c.close(); }
+    for (const k of ['person', 'depth']) if (engine.needs?.has(k)) wantMap(k, vf, p.t);
   }
-  function pushToTracker() {
-    if (waiting && !tracker) { ready?.vf?.close(); ready = waiting; waiting = null; return; } // still loading: show the picture at once
-    if (!waiting || tracker.busy || pending) return;
-    pending = waiting; waiting = null; pending.sent = performance.now(); const c = pending.vf.clone(); if (!tracker.send(c, pending.t, pending.id)) { c.close(); ready?.vf?.close(); ready = pending; pending = null; }
-    for (const k of ['person', 'depth']) if (engine.needs?.has(k)) wantMap(k, (pending || ready).vf, (pending || ready).t);
-  }
+  // Two helpers look for the hands. The finder knows hands but needs two or three pictures' time; the follower carries what it found on to each new picture in a few ms, so no picture waits.
+  function onFound(r) { if (r.failed) return; stats.finder = stats.finder ? stats.finder + (r.ms - stats.finder) * 0.05 : r.ms; d.raw = r; follow.found(r.id, r.hands); }
   function onHands(r) {
-    if (!pending || r.id !== pending.id) return; const p = pending; pending = null; med += (performance.now() - p.sent - med) * 0.05; stats.track = med;
-    filter.update(p.t, r.hands); d.raw = r;
-    if (p.vf) { ready?.vf?.close(); ready = p; } else p.fixed = shown?.id === p.id && (shown.dirty = true);
-    pushToTracker();
+    const k = pending.findIndex((p) => p.id === r.id); if (k < 0) { filter.update(r.t, r.hands); if (shown) shown.dirty = true; return; } /* too late for its picture, still the best that is known */ for (const p of pending.splice(0, k)) p.vf?.close(); const p = pending.shift();
+    med += (performance.now() - p.sent - med) * 0.05; stats.track = med; filter.update(p.t, r.hands);
+    if (!p.vf) { if (shown?.id === p.id) shown.dirty = true; return; } ready?.vf?.close(); ready = p; if (!document.hidden && performance.now() - last > 5) d.step(performance.now()); // drawn now, not at the next refresh: up to one refresh sooner on the screen
   }
   async function wantMap(kind, vf, t) {
     const m = (maps[kind] ||= { state: 'new' }); if (m.state === 'new') {
@@ -66,13 +65,13 @@ export async function createDirector(canvas, store, hooks = {}) {
   function place(t) {
     const s = filter.sample(t), S = store.get(), crop = engine.res.crop;
     for (let h = 0; h < 2; h++) {
-      const x = s[h]; slots[h] = x; handOn[h] = x.on || x.presence > 0.01 ? x.presence : 0; if (!handOn[h]) continue;
+      const x = s[h]; slots[h] = x; handOn[h] = x.on || x.presence > 0.01 ? x.presence : 0; if (!handOn[h] && !x.hold) continue;
       for (let i = 0; i < 21; i++) { const [a, b] = camToStage(crop, x.lm[i * 3], x.lm[i * 3 + 1]); lm[(h * 21 + i) * 3] = a; lm[(h * 21 + i) * 3 + 1] = b; lm[(h * 21 + i) * 3 + 2] = x.lm[i * 3 + 2]; }
     }
-    if (handOn[0] && handOn[1]) live.shape.update([pt(0, 8), pt(1, 8), pt(1, 4), pt(0, 4)], engine.aspect);
+    if (Math.min(slots[0].hold, slots[1].hold) > 0) live.shape.update([pt(0, 8), pt(1, 8), pt(1, 4), pt(0, 4)], engine.aspect);
     return S;
   }
-  const pt = (h, i) => [lm[(h * 21 + i) * 3], lm[(h * 21 + i) * 3 + 1]]; d.point = pt; d.maps = maps; d.idle = () => (!tracker || !tracker.busy) && !pending && Object.values(maps).every((m) => m.state !== 'loading' && !m.api?.busy); // for film-making: nothing is still being worked out
+  const pt = (h, i) => [lm[(h * 21 + i) * 3], lm[(h * 21 + i) * 3 + 1]]; d.point = pt; d.maps = maps; d.idle = () => (!tracker || !tracker.busy) && !pending.length && Object.values(maps).every((m) => m.state !== 'loading' && !m.api?.busy); // for film-making: nothing is still being worked out
   d.setLook = (look, pane = live, transition) => {
     if (pane.look === look) return; const S = store.get(); if (pane.look && look && pane.look.id !== look.id) { engine.drop(pane.key + ':old'); const old = engine.stacks.get(pane.key); if (old) { engine.stacks.set(pane.key + ':old', old); engine.stacks.delete(pane.key); } pane.prevLook = pane.look; pane.t = 0; const all = [...transitions.keys()]; const want = transition || S.transition; pane.transition = want === 'any' ? all[(Math.random() * all.length) | 0] || '' : want === 'cut' ? '' : want; if (want === 'cut') pane.t = 1; }
     pane.look = look;
@@ -102,21 +101,21 @@ export async function createDirector(canvas, store, hooks = {}) {
   }
 
   // ---- one screen refresh
-  const count = { cam: 0, draw: 0, at: performance.now() }; let last = performance.now();
+  const count = { cam: 0, draw: 0, at: performance.now() };
   function tick(now) {
-    if (!alive) return; requestAnimationFrame(tick); d.step(now);
+    if (!alive) return; requestAnimationFrame(tick); if (now - last > 11 || ready) d.step(performance.now()); // a 120 Hz screen gets 60 pictures a second: the rest of the graphics chip is for finding hands
   }
   d.step = (now) => {
     const dt = clamp((now - last) / 1000, 0.001, 0.1); last = now; const S = store.get(); let cam = null, moved = false;
     if (S.stage && (SIZES[S.stage][0] !== engine.w)) { engine.resize(...SIZES[S.stage]); thumbs.dispose(); for (const m of Object.values(maps)) m.api?.reset?.(); }
-    const deadline = clamp(med * 1.6, 18, 60);
+    const deadline = clamp(med * 2, 18, 150), late = pending[0];
     if (ready) { cam = ready; ready = null; }
-    else if (pending?.vf && performance.now() - pending.at > deadline) { cam = { ...pending }; pending.vf = null; stats.late++; }
+    else if (late?.vf && performance.now() - late.at > deadline) { cam = { ...late }; late.vf = null; stats.late++; }
     if (cam) { shown?.vf?.close(); shown = cam; }
     if (filter && shown && (cam || shown.dirty)) { shown.dirty = false; if (cam) engine.res.crop = cropNow(cam); place(shown.t); moved = true; }
     else if (filter && shown && now / 1000 - shown.t > 0.25) { place(now / 1000); moved = true; } // camera stalled: let the hands fade
     // presence: both hands there, and not just thrown
-    const both = Math.min(handOn[0], handOn[1]); if (live.hold && (both < 0.05 || live.shape.open < 0.12 || now > live.holdUntil)) live.hold = false;
+    const both = slots[0] ? Math.min(slots[0].hold, slots[1].hold) : 0; if (live.hold && (both < 0.05 || live.shape.open < 0.12 || now > live.holdUntil)) live.hold = false;
     const want = both > 0.02 && !live.hold ? 1 : 0; live.fade = clamp((live.fade || 0) + (want ? dt / 0.12 : -dt / 0.2), 0, 1); const lit = ease(live.fade) * Math.min(1, both * 1.6); live.presence = live.hold ? 0 : live.presence + clamp(lit - live.presence, -0.34, 0.34); // never on or off in one picture, even when pictures come late
     for (const p of [live, ...pins]) if (p.t < 1) { p.t = Math.min(1, p.t + dt / S.transitionTime); if (p.t >= 1) p.prevLook = null; }
     if (S.gestures && filter) d.gestures.update(now / 1000, d); else live.twist = null;
@@ -137,13 +136,13 @@ export async function createDirector(canvas, store, hooks = {}) {
   const cropNow = (c) => { const vw = c.vf.displayWidth, vh = c.vf.displayHeight; let w = 1, h = 1; const a = vw / vh; a > engine.aspect ? (w = engine.aspect / a) : (h = a / engine.aspect); const x = (1 - w) / 2, y = (1 - h) / 2; return store.get().mirror ? [1 - x, y, -w, h] : [x, y, w, h]; };
 
   // ---- starting and stopping
-  d.startTracking = async () => { tracker = await createTracker({ onResult: onHands, onError: (e) => emit('problem', { kind: 'tracking', message: 'Hand tracking stopped: ' + (e?.message || e) }) }); filter = new HandFilter({ aspect: 16 / 9, mirror: true }); d.filter = filter; pushToTracker(); return tracker; };
+  d.startTracking = async () => { tracker = await createTracker({ onResult: onFound, onError: (e) => emit('problem', { kind: 'tracking', message: 'Hand tracking stopped: ' + (e?.message || e) }) }); follow = createFollow({ onHands }); filter = new HandFilter({ aspect: 16 / 9, mirror: true }); d.filter = filter; return tracker; };
   d.open = async (what) => {
     const h = { onFrame: (vf, at) => (mine === current ? onFrame(vf, at) : vf.close()), onEnd: () => mine === current && emit('camera', { on: false }) }, mine = {}; let next; const ticket = ++opened;
-    next = what?.open ? await what.open(h) : what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); if (ticket !== opened) { next.close(); return source; } /* something newer was asked for while this one was opening */ source?.close(); source = next; current = mine;
+    next = what?.open ? await what.open(h) : what?.clip ? await openClip({ url: what.clip, ...h }) : await openCamera({ deviceId: what?.deviceId, ...h }); if (ticket !== opened) { next.close(); return source; } /* something newer was asked for while this one was opening */ source?.close(); follow?.reset(); source = next; current = mine;
     if (filter) filter.aspect = source.width / source.height; d.source = source; emit('camera', { on: true, ...source }); return source;
   };
-  d.close = () => { alive = false; source?.close(); tracker?.close(); for (const m of Object.values(maps)) m.api?.close?.(); for (const f of [pending, waiting, ready, shown]) f?.vf?.close(); };
+  d.close = () => { alive = false; source?.close(); tracker?.close(); follow?.close(); for (const m of Object.values(maps)) m.api?.close?.(); for (const f of [...pending, ready, shown]) f?.vf?.close(); };
   d.start = () => requestAnimationFrame(tick);
   return d;
 }

@@ -1,3 +1,8 @@
+/** Follows found hands from picture to picture, in a worker of its own (a few ms each). onHands({id, t, hands, ms}) */
+export function createFollow({ onHands }) {
+  const w = new Worker(new URL('./follow-worker.js', import.meta.url), { type: 'module' }); w.onmessage = ({ data }) => onHands(data); w.onerror = (e) => console.warn('following hands:', e.message);
+  return { send: (frame, t, id) => w.postMessage({ type: 'frame', frame, t, id }, [frame]), found: (id, hands) => w.postMessage({ type: 'found', id, hands }), reset: () => w.postMessage({ type: 'reset' }), close: () => w.terminate() };
+}
 /** Two-hand tracking off the main thread. Results are raw: camera space 0..1, top-left, not mirrored. */
 export async function createTracker({ onResult, onError }) {
   let w, busy = false, sentAt = 0, sentId = 0, dead = false, failures = 0; const api = { backend: null, get busy() { return busy; } };

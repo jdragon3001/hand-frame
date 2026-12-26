@@ -15,3 +15,5 @@ predicted landmarks. The screen redraws at 60 fps regardless, so effects keep mo
 **Layer stack.** A look is an ordered list of layers. Each layer turns a full-frame picture into a full-frame picture
 (effects) or draws media over it (screen / window / blend). So any order works. The result is composited inside the pane
 quad, under the hand mask; the outside has its own stack.
+
+Hands: `tracker-worker.js` finds them (slow, late), `follow-worker.js` carries them on to every camera picture (fast), `filter.js` smooths them, decides which hand is which and holds the corners of a hand that left (`hold`, apart from `presence`, which says whether there is a hand to draw).

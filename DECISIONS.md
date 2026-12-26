@@ -20,3 +20,6 @@
 - 07:05: cut oil, water, jpeg, depth fog and prism: two fresh judges both rejected the first four and called prism a twin of echo.
 - 07:05: inside out lays the effect on the whole stage. Before, effects that only draw inside the pane left the room black.
 - 06:43: a palm that only nibbles the pane's side edge no longer cuts it; a finger that truly crosses still shows in front. It turned the blind judges on fit from 0 of 3 to 2 of 3.
+- 26 December, after the owner called it slow and saw the pane vanish: no picture waits for the finder any more. MediaPipe needs 40 ms a picture at any input size, and every picture waited for it. A second worker (`src/input/follow.js`) carries the found hands on by optical flow in about 6 ms, and moves each late finder answer up to the newest picture. On fast hands the finder is off by 3 to 10%, following by 0.2% a picture, so the faster the hand, the less a finder answer may shift it.
+- 26 December: a pane lives as long as one hand is seen. The missing hand's corners glide just past the edge and wait. A hand lost in the middle is waited for 3 s; both gone: 0.35 s, then a 0.45 s fade.
+- 26 December: the drawing is capped at 60 a second on a 120 Hz screen, because the finder needs the graphics chip more.
