@@ -1,4 +1,4 @@
-# Hand frame: architecture (owned by the lead)
+# Hand frame: architecture
 
 Browser app, plain ES modules (JavaScript + JSDoc), Vite dev server as the runtime, port 5120. WebGL2 for all drawing.
 

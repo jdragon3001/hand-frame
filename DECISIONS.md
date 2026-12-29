@@ -1,17 +1,16 @@
 # Decisions
-- Lock-step: draw the camera frame together with the landmarks measured on it, so lag cannot detach the pane; predict only when tracking is late. (lead)
-- WebGL2, not WebGPU: MediaPipe already lives in WebGL, every technique needed fits fragment and vertex shaders, and it runs headless here. (lead)
-- The pane's shape is always the true finger tips; the picture is mapped on a slightly larger sheet when a side is nearly shut, so it gets cut off, not crushed. (lead)
-- No worktrees for agents: each owns named files in the one checkout. (orchestrator's note: worktree tool hangs)
+- Lock-step: draw the camera frame together with the landmarks measured on it, so lag cannot detach the pane; predict only when tracking is late.
+- WebGL2, not WebGPU: MediaPipe already lives in WebGL, every technique needed fits fragment and vertex shaders, and it runs headless here.
+- The pane's shape is always the true finger tips; the picture is mapped on a slightly larger sheet when a side is nearly shut, so it gets cut off, not crushed.
 - Effects are cut or redone on a fresh judge's word, not mine: round one kept 34 of 53, and the rest were rebuilt so each has its own idea. (judge round 1)
 - "Stop letting the room colour the picture": effects part person from room, use fixed palettes and true blacks. (judge round 1)
 - A look may bring its own room (outside grade and layers); the old room comes back when another look is chosen. (skill tests)
 - The outside dims further when the room is bright, so the pane is always the brightest thing. (wide-hands test clips)
-- Beat finder rewritten (onset strength, then a tempo comb that holds its phase): the first one never locked on a real song. C11 checks it. (lead)
-- C4 counts a pop only when presence jumps by more than half in one picture, and leaves out the deliberate hold when a hand is lost. Before that it counted ordinary fades. (lead)
-- C5 is scored against the true finger spread of the test hands, not the gesture code's own number. (lead)
-- C10 measures the clip between the moment record is pressed and the moment it stops running, as the owner would with a stopwatch. (lead)
-- C12 added: the first screen with a busy, refused, missing and working camera. (lead)
+- Beat finder rewritten (onset strength, then a tempo comb that holds its phase): the first one never locked on a real song. C11 checks it.
+- C4 counts a pop only when presence jumps by more than half in one picture, and leaves out the deliberate hold when a hand is lost. Before that it counted ordinary fades.
+- C5 is scored against the true finger spread of the test hands, not the gesture code's own number.
+- C10 measures the clip between the moment record is pressed and the moment it stops running; a stopwatch would say the same.
+- C12 added: the first screen with a busy, refused, missing and working camera.
 - Honey threads (slowmo) is cut: both judges of round 2 cut it, and after a full rework it still tangled on fast hands.
 - Infrared, aurora and bokeh are cut: judge round 3 (both judges cut infrared; aurora looked dirty; bokeh looked like a video-call background and taxi does it better).
 - Blind judging against the reference (three fresh judges a round, letters swapped): round 1 reference, ours, reference for attachment, colour, mood; round 2 lost all but one colour vote; round 3 colour 3 of 3 and mood 2 of 3 ours, attachment 1 of 3. What changed: hands always in front, one lamp colour, no pale rim, five bands with the photograph kept in them, thumbnails in a corner. A second close-up look for a missing hand was tried and measured: it found nothing the first look missed, so it is out.
@@ -20,6 +19,8 @@
 - 07:05: cut oil, water, jpeg, depth fog and prism: two fresh judges both rejected the first four and called prism a twin of echo.
 - 07:05: inside out lays the effect on the whole stage. Before, effects that only draw inside the pane left the room black.
 - 06:43: a palm that only nibbles the pane's side edge no longer cuts it; a finger that truly crosses still shows in front. It turned the blind judges on fit from 0 of 3 to 2 of 3.
-- 26 December, after the owner called it slow and saw the pane vanish: no picture waits for the finder any more. MediaPipe needs 40 ms a picture at any input size, and every picture waited for it. A second worker (`src/input/follow.js`) carries the found hands on by optical flow in about 6 ms, and moves each late finder answer up to the newest picture. On fast hands the finder is off by 3 to 10%, following by 0.2% a picture, so the faster the hand, the less a finder answer may shift it.
+- 26 December, because it felt slow and the pane vanished: no picture waits for the finder any more. MediaPipe needs 40 ms a picture at any input size, and every picture waited for it. A second worker (`src/input/follow.js`) carries the found hands on by optical flow in about 6 ms, and moves each late finder answer up to the newest picture. On fast hands the finder is off by 3 to 10%, following by 0.2% a picture, so the faster the hand, the less a finder answer may shift it.
 - 26 December: a pane lives as long as one hand is seen. The missing hand's corners glide just past the edge and wait. A hand lost in the middle is waited for 3 s; both gone: 0.35 s, then a 0.45 s fade.
 - 26 December: the drawing is capped at 60 a second on a 120 Hz screen, because the finder needs the graphics chip more.
+- The small face finder in `src/effects/body/xray.js` (`FACE`) is a net with one hidden layer of 32: light and warmth at 80 places around a spot go in; "a face with its eyes here" and a correction come out. Eyes were marked with Apple Vision in about 600 stock portraits and the test clips, and the net was fitted to them. Neither those pictures nor the training scripts are in this repository; the weights hold no picture.
+- The demo clip and the models are fetched by `tools/setup.mjs`, not kept here: the clip's licence allows use but not passing the file on.

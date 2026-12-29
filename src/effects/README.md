@@ -35,4 +35,4 @@ Rules
 - It must not flicker from camera noise: smooth before you threshold.
 - Budget: 3 ms at 1920x1080 on this Mac, 5 ms at the very most.
 
-See it: `node tools/shot.mjs <id> --t 3 --at 0.5,1.5 --cost` (in the pane), add `--full` (whole frame), `--fixed` (a wide steady pane), `--thumb`, `--twist 0.4`, `--audio '{"beat":1,"bass":0.8,"mid":0.5,"high":0.4,"level":0.7}'`, `--clip footage/real/dytto.mp4`. Then open the pictures and look.
+See it: `node tools/shot.mjs <id> --t 3 --at 0.5,1.5 --cost` (in the pane), add `--full` (whole frame), `--fixed` (a wide steady pane), `--thumb`, `--twist 0.4`, `--audio '{"beat":1,"bass":0.8,"mid":0.5,"high":0.4,"level":0.7}'`, `--clip footage/real/second.mp4`. Then open the pictures and look.

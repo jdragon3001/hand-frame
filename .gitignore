@@ -10,3 +10,5 @@ clips/
 .x/
 *.part
 public/wasm
+research/
+tools/facefinder/

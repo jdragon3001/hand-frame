@@ -1,5 +1,5 @@
 // Follower and filter on the "leaving" clip without a browser: the finder's own answers for each picture arrive late, as on a real Mac.
-//   node checks/lib/follow-sim.mjs [ms the finder needs]     (first: node tools/leaving.mjs makes the clip, node tools/track-clip.mjs footage/real/leaving-30.mp4 its hands)
+//   node checks/lib/follow-sim.mjs [ms the finder needs]     (first, with a clip of your own as tools/leaving.mjs says: node tools/leaving.mjs makes the clip, node tools/track-clip.mjs footage/real/leaving-30.mp4 its hands)
 import fs from 'node:fs'; import { execFileSync } from 'node:child_process'; import { createFollower, pyramid } from '../../src/input/follow.js'; import { HandFilter } from '../../src/input/filter.js';
 export const L = 2.4, T0 = 18.7, W = 0.5, r = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a))), hump = (t, a, b, c, d) => r(t, a, b) - r(t, c, d);
 const X = (t) => 0.2 + 0.27 * hump(t, 2, 2.4, 3.8, 4.2) - 0.2 * hump(t, 6, 6.3, 7.5, 7.8) + (t > 12 && t < 14.5 ? 0.12 * Math.sin(2 * Math.PI * 1.5 * (t - 12)) : 0), Y = (t) => 0.3 - 0.3 * hump(t, 9, 9.3, 10.2, 10.5);
